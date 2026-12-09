@@ -1,0 +1,15 @@
+{
+  "name": "wenhu-model-car",
+  "private": true,
+  "description": "文湖線模型車 3D 建模（Sculta）",
+  "scripts": {
+    "build": "python build.py",
+    "check": "python build.py --strict",
+    "render": "node tools/render_views.js"
+  },
+  "dependencies": {
+    "playwright": "^1.50.0",
+    "sculta-3d": "^0.4.6",
+    "three": "^0.180.0"
+  }
+}
