@@ -9,7 +9,7 @@ from common import NOSE, BLACK, WSGLASS, HOUSING, LAMP, front_region, rrect, str
 # 鍍鉻飾框（擋風玻璃銀框、大燈飾圈與反射杯）
 CHROME = 'mat("chrome_trim", color=(0.80,0.81,0.83), metallic=1.0, roughness=0.3)'
 # 車頭藍色 V 形燈條（細而亮，帶亮光漆）與面罩下緣青色細線
-BLUE_LED = 'mat("blue_led", color=(0.0,0.16,0.95), metallic=0.3, roughness=0.18, emissive=(0.0,0.14,1.0), emissive_strength=0.75)'
+BLUE_LED = 'mat("blue_led", color=(0.0,0.04,0.25), metallic=0.0, roughness=0.25, emissive=(0.0,0.30,1.0), emissive_strength=0.85)'
 CYAN_LINE = 'mat("cyan_line", color=(0.0,0.55,0.65), emissive=(0.0,0.75,0.85), emissive_strength=1.4, roughness=0.25)'
 LAMP_CORE = 'mat("lamp_core", color=(1,1,1), emissive=(1.0,1.0,1.0), emissive_strength=8)'
 from parts.nose import nose_loft, cab_void

@@ -20,7 +20,7 @@ WHITE = 'mat("white_paint", color=(0.95,0.96,0.97), metallic=0.32, roughness=0.2
 BLACK = 'mat("black_band", color=(0.06,0.07,0.09), metallic=0.4, roughness=0.25)'
 GLASS = 'mat("glass", color=(0.16,0.20,0.27), metallic=0.7, roughness=0.06)'
 WSGLASS = 'mat("windshield", color=(0.32,0.36,0.40), metallic=0.25, roughness=0.03, alpha=0.30)'   # 透明擋風玻璃（淺灰色調）
-BLUE = 'mat("blue_stripe", color=(0.01,0.20,0.95), metallic=0.7, roughness=0.22, emissive=(0.0,0.12,0.6), emissive_strength=0.25)'   # 金屬藍腰帶
+BLUE = 'mat("blue_stripe", color=(0.0,0.04,0.25), metallic=0.0, roughness=0.3, emissive=(0.0,0.30,1.0), emissive_strength=0.85)'   # 藍色腰帶 LED 燈條（發光）
 DOOR = 'mat("door", color=(0.22,0.23,0.25), metallic=0.5, roughness=0.35)'
 ROOF = 'mat("roof", color=(0.30,0.32,0.35), metallic=0.3, roughness=0.5)'
 UNDER = 'mat("underframe", color=(0.10,0.10,0.11), metallic=0.4, roughness=0.6)'
