@@ -177,6 +177,10 @@
 
   // 材質名稱 → 設定。tile：貼圖重複一次的實際尺寸（公尺）；bump：凹凸強度
   const DETAIL = {
+    // 藍色腰帶（車頭 V 形與車身側面）：金屬藍烤漆＋亮片＋透明亮光漆
+    blue_stripe: { gen: 'paint', tile: 1.2, bump: 0.2, rough: 0.24,
+                   phys: { metalness: 0.7, clearcoat: 1.0, clearcoatRoughness: 0.04 },
+                   flake: { tile: 0.18, bump: 0.3 } },
     // 白色金屬烤漆：金屬底漆＋亮片＋透明亮光漆（clearcoat）
     white_paint: { gen: 'paint', tile: 1.2, bump: 0.25, rough: 0.3, color: 0xf6f8fb,
                    phys: { metalness: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.04 },
@@ -310,6 +314,7 @@
           const p = new THREE.MeshPhysicalMaterial({ name: m0.name, color: m0.color.clone(),
             metalness: d.phys.metalness, roughness: m0.roughness,
             clearcoat: d.phys.clearcoat, clearcoatRoughness: d.phys.clearcoatRoughness,
+            emissive: m0.emissive ? m0.emissive.clone() : undefined, emissiveIntensity: m0.emissiveIntensity,
             envMapIntensity: 1.3 });
           m1.dispose(); m1 = p;
         }
