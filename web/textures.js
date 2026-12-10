@@ -52,6 +52,15 @@
     paint() { const n = fbm(S, 6, 11); return grayCanvas(S, (x, y) => 0.95 + 0.05 * n[y * S + x]); },
     // 金屬烤漆細微亮片（高頻隨機點，作為凹凸貼圖產生閃點）
     flake() { const r = rng(91); return grayCanvas(S, () => { const v = r(); return v > 0.93 ? 1 : 0.55 + 0.25 * v; }); },
+    // 橡膠防滑紋：菱形凸點顆粒（欄杆包覆）
+    grip() {
+      const cell = 16, n = fbm(S, 4, 57);
+      return grayCanvas(S, (x, y) => {
+        const u = ((x + y) % cell) / cell - 0.5, v = ((x - y + S * 4) % cell) / cell - 0.5;
+        const d = Math.abs(u) + Math.abs(v);                // 菱形距離
+        return (d < 0.32 ? 1 : 0.8) * (0.94 + 0.06 * n[y * S + x]);
+      });
+    },
     // 黑色窗帶、面罩：細微光澤變化
     gloss() { const n = fbm(S, 5, 23); return grayCanvas(S, (x, y) => 0.9 + 0.1 * n[y * S + x]); },
     // 不鏽鋼髮絲紋（沿 u 方向的細線）
@@ -177,7 +186,7 @@
     door: { gen: 'brushed', tile: 0.8, bump: 0.3 },
     win_frame: { gen: 'brushed', tile: 0.6, bump: 0.2 },
     steel: { gen: 'brushed', tile: 0.5, bump: 0.3 },
-    int_pole: { gen: 'gloss', tile: 0.3, bump: 0.1, rough: 0.32 },        // RAL 1018 鋅黃烤漆
+    int_pole: { gen: 'grip', tile: 0.08, bump: 1.2, rough: 0.82 },        // RAL 1018 鋅黃橡膠防滑包覆
     int_steel_trim: { gen: 'brushed', tile: 0.3, bump: 0.2, rough: 0.25 },
     int_sill: { gen: 'brushed', tile: 0.4, bump: 0.3 },
     coupler_metal: { gen: 'grime', tile: 0.5, bump: 0.8 },

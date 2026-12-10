@@ -32,8 +32,8 @@ MAT_WALL = 'mat("int_wall", color=(0.88,0.89,0.90), roughness=0.55)'
 MAT_SEAT = 'mat("int_seat", color=(0.12,0.46,0.78), roughness=0.42)'
 MAT_SEAT_PRI = 'mat("int_seat_priority", color=(0.06,0.22,0.52), roughness=0.42)'
 MAT_SEAT_BASE = 'mat("int_seat_base", color=(0.76,0.77,0.78), roughness=0.5)'
-# 欄杆、立桿、扶手：RAL 1018 鋅黃（sRGB #F8F32B → 線性 0.939, 0.896, 0.024），烤漆質感
-MAT_POLE = 'mat("int_pole", color=(0.939,0.896,0.024), metallic=0.15, roughness=0.32)'
+# 欄杆、立桿、扶手：RAL 1018 鋅黃（sRGB #F8F32B → 線性 0.939, 0.896, 0.024），橡膠防滑包覆（霧面、非金屬）
+MAT_POLE = 'mat("int_pole", color=(0.939,0.896,0.024), metallic=0.0, roughness=0.82)'
 # 門把、拉環吊帶：維持不鏽鋼
 MAT_STEEL_TRIM = 'mat("int_steel_trim", color=(0.78,0.80,0.82), metallic=0.9, roughness=0.22)'
 MAT_STRAP = 'mat("int_strap", color=(0.10,0.52,0.88), roughness=0.4)'
