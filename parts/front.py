@@ -4,7 +4,14 @@
 參考：refs/車頭外觀圖.jpg、refs/效果圖.jpg、refs/logo.png
 所有正視座標為 (y, z)，以 front_region() 沿 X 投影到車頭表面。
 """
-from common import NOSE, BLACK, WSGLASS, BLUE, HOUSING, LAMP, front_region, rrect, strip, qbez, skin
+from common import NOSE, BLACK, WSGLASS, HOUSING, LAMP, front_region, rrect, strip, qbez, skin, offset
+
+# 鍍鉻飾框（擋風玻璃銀框、大燈飾圈與反射杯）
+CHROME = 'mat("chrome_trim", color=(0.80,0.81,0.83), metallic=1.0, roughness=0.3)'
+# 車頭藍色 V 形燈條（細而亮，帶亮光漆）與面罩下緣青色細線
+BLUE_LED = 'mat("blue_led", color=(0.0,0.16,0.95), metallic=0.3, roughness=0.18, emissive=(0.0,0.14,1.0), emissive_strength=0.75)'
+CYAN_LINE = 'mat("cyan_line", color=(0.0,0.55,0.65), emissive=(0.0,0.75,0.85), emissive_strength=1.4, roughness=0.25)'
+LAMP_CORE = 'mat("lamp_core", color=(1,1,1), emissive=(1.0,1.0,1.0), emissive_strength=8)'
 from parts.nose import nose_loft
 
 
@@ -56,6 +63,15 @@ def brow_side_poly(sgn):
     return pts
 
 
+def brow_line_path(sgn):
+    """藍色 V 形燈條中心線（沿大燈上緣往內、再沿內側斜下到面罩下緣）。"""
+    pts = [(1185.0, 1184.0)]
+    pts += qbez((1185.0, 1184.0), (911.0, 1046.0), (717.0, 940.0), n=8)
+    pts += qbez((717.0, 940.0), (659.0, 905.0), (629.0, 842.0), n=5)
+    pts += [(589.0, 758.0), (549.0, 675.0), (500.0, 572.0)]
+    return [(sgn * y, z) for (y, z) in pts]
+
+
 def housing_poly(sgn):
     """斜置大燈燈殼（圓角流線眼形，緊貼藍色眉燈下方，避免水平共面導致破面）。"""
     pts = [(648.0, 650.0)]
@@ -98,23 +114,35 @@ def build():
     # 黑色梯形面罩（最底層貼皮 d=8；後緣延伸至 x=-2，與車身車頂灰帶 x=0 接縫對齊消除白縫）
     skin(out, "front_mask", nose_loft(8), front_region(mask_poly(), x1=-2.0), BLACK)
 
-    # 擋風玻璃（d=16）與頂部目的地顯示器（d=18）
-    skin(out, "front_windshield", nose_loft(16), front_region(windshield_poly()), WSGLASS)
+    # 擋風玻璃（d=16，淺灰反光）＋ 銀色細框（d=17，外擴 30 mm 並壓住玻璃邊 4 mm）
+    ws = windshield_poly()
+    skin(out, "front_windshield", nose_loft(16), front_region(ws), WSGLASS)
+    out.append(f"_ro = {front_region(offset(ws, 30))}")
+    out.append(f"_ri = {front_region(offset(ws, -4))}")
+    out.append(f"front_wsframe = {nose_loft(17)} | intersect(_ro) | cut(_ri) | {CHROME} | smooth(40)")
     skin(out, "front_destination", nose_loft(18), front_region(rrect(-425, 425, 2568, 2682, 22)),
          'mat("dest_display", color=(0.2,0.22,0.25), emissive=(0.1,0.15,0.25), emissive_strength=0.3)')
 
-    # 藍色眉燈（左右 d=14）與中央下緣細藍線（d=13.6，避免交界 Z-fighting）
+    # 藍色 V 形燈條：寬 30 mm 細亮燈條（左右 d=14）＋中央下緣段（d=13.6）
     for sgn, nm in [(1, "R"), (-1, "L")]:
-        skin(out, f"front_brow{nm}", nose_loft(14), front_region(brow_side_poly(sgn)), BLUE)
-    brow_c_path = [(-495.0, 577.5), (-255.0, 560.0), (0.0, 555.0), (255.0, 560.0), (495.0, 577.5)]
-    skin(out, "front_browC", nose_loft(13.6), front_region(strip(brow_c_path, 26)), BLUE)
+        skin(out, f"front_brow{nm}", nose_loft(14), front_region(strip(brow_line_path(sgn), 30)), BLUE_LED)
+    brow_c_path = [(-505.0, 576.0), (-255.0, 560.0), (0.0, 555.0), (255.0, 560.0), (505.0, 576.0)]
+    skin(out, "front_browC", nose_loft(13.6), front_region(strip(brow_c_path, 22)), BLUE_LED)
+    # 面罩下緣青色細線（寬 10 mm，位於藍色燈條下方）
+    cyan_path = [(-540.0, 540.0), (-300.0, 526.0), (0.0, 522.0), (300.0, 526.0), (540.0, 540.0)]
+    skin(out, "front_cyanline", nose_loft(13.4), front_region(strip(cyan_path, 10)), CYAN_LINE)
 
-    # 斜置大燈燈殼（d=12）+ 斜向雙圓燈（d=22，內低外高對齊燈殼傾角）
+    # 斜置大燈：深色燈殼（d=12）＋鍍鉻飾圈（d=13）＋每側兩顆燈：鍍鉻反射杯（d=17）、燈罩（d=21）、LED 燈芯（d=25）
     for sgn, nm in [(1, "R"), (-1, "L")]:
-        skin(out, f"front_housing{nm}", nose_loft(12), front_region(housing_poly(sgn)), HOUSING)
+        hp = housing_poly(sgn)
+        skin(out, f"front_housing{nm}", nose_loft(12), front_region(hp), HOUSING)
+        out.append(f"_ro = {front_region(offset(hp, 16))}")
+        out.append(f"_ri = {front_region(offset(hp, -3))}")
+        out.append(f"front_bezel{nm} = {nose_loft(13)} | intersect(_ro) | cut(_ri) | {CHROME} | smooth(40)")
         for k, (yy, zz) in enumerate([(795.0, 790.0), (968.0, 872.0)]):
-            out.append(f"_r = cyl(68, 1400, axis=x, segs=32, at=({-NOSE + 500}, {sgn * yy}, {zz}))")
-            out.append(f"front_lamp{nm}{k} = {nose_loft(22)} | intersect(_r) | {LAMP}")
+            for part, rr, dd, mat in [("cup", 78, 17, CHROME), ("", 62, 21, LAMP), ("core", 28, 25, LAMP_CORE)]:
+                out.append(f"_r = cyl({rr}, 1400, axis=x, segs=40, at=({-NOSE + 500}, {sgn * yy}, {zz}))")
+                out.append(f"front_lamp{part}{nm}{k} = {nose_loft(dd)} | intersect(_r) | {mat}")
 
     # 捷運標誌（d=20；綠 #43B03A、藍 #0078B3）
     out.append(f"_r = {front_region(logo_yz(0, 0))}")

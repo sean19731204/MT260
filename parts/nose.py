@@ -6,7 +6,7 @@
 """
 import math
 from functools import lru_cache
-from common import NOSE, ZT, HW, CHIN, ARCH_W, NOSEP, WHITE, sdist, qbez, fmt, front_region
+from common import NOSE, ZT, HW, CHIN, ARCH_W, NOSEP, WHITE, UNDER, sdist, qbez, fmt, front_region, offset
 
 # ---------------- 側視、平面輪廓 ----------------
 def x_front(z):
@@ -81,12 +81,17 @@ def nose_loft(d=0.0):
     return f"loft([{body}], segs=64) | rot(0,-90,0)"
 
 def build():
-    # 下方 1420 mm 寬拱形開口：底部寬 1420、兩肩弧收至平頂高 395 mm（對照 refs/車頭外觀圖.jpg）
+    # 下方拱形開口（依渲染圖加大）：底寬 1420、近直立側壁、平頂高 440 mm；內側加深色內襯呈現機構暗部
     hw = ARCH_W / 2
-    right_arch = [(hw, 0)] + qbez((hw, 0), (595, 385), (380, 390), n=10) + [(0, 395)]
+    right_arch = [(hw, 0)] + qbez((hw, 0), (640, 427), (390, 436), n=10) + [(0, 440)]
     arch_top = right_arch + [(-y, z) for (y, z) in reversed(right_arch[:-1])]
     arch = [(-hw, -60), (hw, -60)] + arch_top
+    x_back = -NOSE + 520
     return [
-        f"_arch = {front_region(arch, x0=-NOSE - 200, x1=-NOSE + 520)}",
+        f"_arch = {front_region(arch, x0=-NOSE - 200, x1=x_back)}",
         f"nose_shell = {nose_loft()} | cut(_arch) | {WHITE} | smooth(40)",
+        # 深色內襯：拱形開口內 14 mm 厚的頂、側壁與背牆
+        f"_ao = {front_region(arch, x0=-NOSE - 200, x1=x_back + 2)}",
+        f"_ai = {front_region(offset(arch, -14), x0=-NOSE - 250, x1=x_back - 12)}",
+        f"nose_arch_liner = {nose_loft()} | intersect(_ao) | cut(_ai) | {UNDER}",
     ]
