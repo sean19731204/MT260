@@ -177,7 +177,8 @@
     door: { gen: 'brushed', tile: 0.8, bump: 0.3 },
     win_frame: { gen: 'brushed', tile: 0.6, bump: 0.2 },
     steel: { gen: 'brushed', tile: 0.5, bump: 0.3 },
-    int_pole: { gen: 'brushed', tile: 0.3, bump: 0.2, rough: 0.25 },
+    int_pole: { gen: 'gloss', tile: 0.3, bump: 0.1, rough: 0.32 },        // RAL 1018 鋅黃烤漆
+    int_steel_trim: { gen: 'brushed', tile: 0.3, bump: 0.2, rough: 0.25 },
     int_sill: { gen: 'brushed', tile: 0.4, bump: 0.3 },
     coupler_metal: { gen: 'grime', tile: 0.5, bump: 0.8 },
     underframe: { gen: 'grime', tile: 1.0, bump: 0.8 },
