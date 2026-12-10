@@ -20,7 +20,7 @@ WALL_T = 80.0                                                 # 側壁與頂底�
 END_T = 80.0                                                  # 前後端牆厚（mm，對齊 P3）
 WIN_Z0, WIN_Z1 = 1285, 1995                                   # 側窗淨玻上下緣（P2/P5：淨高 710、外框底距車底 935、外高 810）
 DOOR_Z0, DOOR_Z1 = 330, 2205                                  # 車門上下緣（P2：門高 1875）
-DWIN_Z0, DWIN_Z1 = 1310, 2020                                 # 車門窄窗上下緣（高 710，與側窗協調）
+DWIN_Z0, DWIN_Z1 = 1220, 2065                                 # 車門大窗上下緣（依 2026 未來車展示內裝效果圖）
 WINDOWS = [(602, 1602), (5620, 7420), (L - 1602, L - 602)]    # P2：兩端 1000、中央 1800
 DOORS = [(2682, 4182), (L - 4182, L - 2682)]                  # P1：距車端 2682、寬 1500
 
@@ -28,6 +28,12 @@ DOORS = [(2682, 4182), (L - 4182, L - 2682)]                  # P1：距車端 2
 CLEAR_GLASS = 'mat("glass_clear", color=(0.14,0.20,0.28), metallic=0.15, roughness=0.06, alpha=0.30)'
 WIN_FRAME = 'mat("win_frame", color=(0.12,0.13,0.15), metallic=0.25, roughness=0.45)'
 TRIWIN_GLASS = 'mat("triwin_glass", color=(0.36,0.46,0.58), metallic=0.30, roughness=0.08)'
+
+
+def door_windows(x0, x1):
+    """雙扇門各一扇大窗（外側留 45、門縫側留 115 mm）；只在司機左手側（-Y）開窗，右手側為封板。"""
+    mid = (x0 + x1) / 2
+    return [(x0 + 45, mid - 115), (mid + 115, x1 - 45)]
 
 
 def corner_x(z):
@@ -82,9 +88,8 @@ def build():
     for x0, x1 in WINDOWS:
         cut_exprs.append(side_region(rrect(x0, x1, WIN_Z0, WIN_Z1, 92), -1800, 1800))
     for x0, x1 in DOORS:
-        mid = (x0 + x1) / 2
-        for cx in [mid - 300, mid + 300]:
-            cut_exprs.append(side_region(rrect(cx - 110, cx + 110, DWIN_Z0, DWIN_Z1, 95), -1800, 1800))
+        for wx0, wx1 in door_windows(x0, x1):
+            cut_exprs.append(side_region(rrect(wx0, wx1, DWIN_Z0, DWIN_Z1, 90), -1800, 0))
 
     for idx, expr in enumerate(cut_exprs):
         out.append(f"_wcut{idx} = {expr}")
@@ -160,13 +165,14 @@ def build():
     for i, (x0, x1) in enumerate(DOORS):
         mid = (x0 + x1) / 2
         out.append(f"_dr = {side_region([(x0, DOOR_Z0), (x1, DOOR_Z0), (x1, DOOR_Z1), (x0, DOOR_Z1)])}")
-        dw0 = side_region(rrect(mid - 300 - 110, mid - 300 + 110, DWIN_Z0, DWIN_Z1, 95), -1800, 1800)
-        dw1 = side_region(rrect(mid + 300 - 110, mid + 300 + 110, DWIN_Z0, DWIN_Z1, 95), -1800, 1800)
+        (w0, w1), (w2, w3) = door_windows(x0, x1)
+        dw0 = side_region(rrect(w0, w1, DWIN_Z0, DWIN_Z1, 90), -1800, 0)
+        dw1 = side_region(rrect(w2, w3, DWIN_Z0, DWIN_Z1, 90), -1800, 0)
         out.append(f"_dwc0 = {dw0}")
         out.append(f"_dwc1 = {dw1}")
         out.append(f"livery_door{i} = {body_shell(12, -2)} | intersect(_dr) | cut(_dwc0) | cut(_dwc1) | {DOOR} | smooth(40)")
-        for j, cx in enumerate([mid - 300, mid + 300]):
-            skin(out, f"livery_dwin{i}{j}", body_shell(9, -8), side_region(rrect(cx - 110, cx + 110, DWIN_Z0, DWIN_Z1, 95)), CLEAR_GLASS)
+        for j, (wx0, wx1) in enumerate(door_windows(x0, x1)):
+            skin(out, f"livery_dwin{i}{j}", body_shell(9, -8), side_region(rrect(wx0, wx1, DWIN_Z0, DWIN_Z1, 90), -1800, 0), CLEAR_GLASS)
         skin(out, f"livery_dseam{i}", body_shell(14, 6),
              side_region([(mid - 8, DOOR_Z0), (mid + 8, DOOR_Z0), (mid + 8, DOOR_Z1), (mid - 8, DOOR_Z1)]), BLACK)
 

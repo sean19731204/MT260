@@ -50,6 +50,8 @@
   const GEN = {
     // 烤漆：極細的橘皮紋
     paint() { const n = fbm(S, 6, 11); return grayCanvas(S, (x, y) => 0.95 + 0.05 * n[y * S + x]); },
+    // 金屬烤漆細微亮片（高頻隨機點，作為凹凸貼圖產生閃點）
+    flake() { const r = rng(91); return grayCanvas(S, () => { const v = r(); return v > 0.93 ? 1 : 0.55 + 0.25 * v; }); },
     // 黑色窗帶、面罩：細微光澤變化
     gloss() { const n = fbm(S, 5, 23); return grayCanvas(S, (x, y) => 0.9 + 0.1 * n[y * S + x]); },
     // 不鏽鋼髮絲紋（沿 u 方向的細線）
@@ -142,23 +144,34 @@
     dest() { return ledSign(1024, 160, [['動物園　Taipei Zoo', 76, 0.52]], '#ffa726'); },
     // 海報顯示器（301×512，直式）
     poster() {
+      // 未來車展示數位海報（粉紫漸層＋光點）
       const c = canvas(300, 512), ctx = c.getContext('2d');
-      const g = ctx.createLinearGradient(0, 0, 0, 512);
-      g.addColorStop(0, '#1f5cff'); g.addColorStop(1, '#0b1f5c');
+      const g = ctx.createLinearGradient(0, 0, 300, 512);
+      g.addColorStop(0, '#f05fb4'); g.addColorStop(0.5, '#c86ad8'); g.addColorStop(1, '#7fd0f0');
       ctx.fillStyle = g; ctx.fillRect(0, 0, 300, 512);
-      ctx.fillStyle = '#b07a2a'; ctx.fillRect(0, 380, 300, 132);
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-      ctx.font = `700 46px ${FONT}`; ctx.fillText('文湖線', 150, 150);
-      ctx.font = `400 22px ${FONT}`; ctx.fillText('Wenhu Line', 150, 190);
-      ctx.font = `400 20px ${FONT}`; ctx.fillText('乘車請禮讓博愛座', 150, 430);
-      ctx.fillText('Please offer priority seats', 150, 462);
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 70; i++) {
+        const r = 4 + rnd() * 22;
+        ctx.fillStyle = `hsla(${180 + rnd() * 160},90%,${65 + rnd() * 25}%,${0.25 + rnd() * 0.45})`;
+        ctx.beginPath(); ctx.arc(rnd() * 300, rnd() * 512, r, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+      ctx.shadowColor = 'rgba(80,0,80,0.6)'; ctx.shadowBlur = 8;
+      ctx.font = `900 64px ${FONT}`; ctx.fillText('未來', 34, 170);
+      ctx.fillText('車已到', 80, 260);
+      ctx.shadowBlur = 0;
+      ctx.font = `500 18px ${FONT}`; ctx.fillText('2026 未來車展示', 80, 300);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(34, 330, 232, 3);
       return c;
     },
   };
 
   // 材質名稱 → 設定。tile：貼圖重複一次的實際尺寸（公尺）；bump：凹凸強度
   const DETAIL = {
-    white_paint: { gen: 'paint', tile: 1.2, bump: 0.6, rough: 0.28 },
+    // 白色金屬烤漆：金屬底漆＋亮片＋透明亮光漆（clearcoat）
+    white_paint: { gen: 'paint', tile: 1.2, bump: 0.25, rough: 0.3, color: 0xf6f8fb,
+                   phys: { metalness: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.04 },
+                   flake: { tile: 0.18, bump: 0.35 } },
     black_band: { gen: 'gloss', tile: 1.5, bump: 0.2 },
     roof: { gen: 'metal', tile: 1.0, bump: 0.8, rough: 0.6 },
     door: { gen: 'brushed', tile: 0.8, bump: 0.3 },
@@ -183,6 +196,11 @@
     int_seat_base: { gen: 'brushed', tile: 0.5, bump: 0.2 },
     int_ext_box: { gen: 'brushed', tile: 0.3, bump: 0.2 },
     int_disp_frame: { gen: 'brushed', tile: 0.4, bump: 0.2 },
+    int_pis_frame: { gen: 'panel', tile: 0.6, bump: 0.15 },
+    int_door_panel: { gen: 'brushed', tile: 0.6, bump: 0.25 },
+    int_door_board: { gen: 'gloss', tile: 1.2, bump: 0.1 },
+    int_ac: { gen: 'panel', tile: 0.5, bump: 0.15 },
+    int_alarm: { gen: 'gloss', tile: 0.3, bump: 0.1 },
   };
   // 畫面：hint 為畫面朝向（glTF 座標，Y 向上；車頭朝 -X）。'center' 表示朝向車廂中線
   const SCREENS = {
@@ -277,9 +295,24 @@
       let m1 = matCache.get(m0);
       if (!m1) {
         m1 = m0.clone();
+        if (d && d.phys) {
+          // 轉成物理材質以支援透明亮光漆
+          const p = new THREE.MeshPhysicalMaterial({ name: m0.name, color: m0.color.clone(),
+            metalness: d.phys.metalness, roughness: m0.roughness,
+            clearcoat: d.phys.clearcoat, clearcoatRoughness: d.phys.clearcoatRoughness,
+            envMapIntensity: 1.3 });
+          m1.dispose(); m1 = p;
+        }
         if (d) {
           m1.map = tex('d', d.gen, true);
           m1.bumpMap = bumpTex(d.gen); m1.bumpScale = d.bump;
+          if (d.flake) {
+            // 亮片使用較細的重複尺度：另做一份貼圖並調整 repeat
+            const ft = bumpTex('flake').clone(); ft.needsUpdate = true;
+            ft.repeat.set(d.tile / d.flake.tile, d.tile / d.flake.tile);
+            m1.bumpMap = ft; m1.bumpScale = d.flake.bump;
+            m1.roughnessMap = ft;
+          }
           if (d.rough !== undefined) m1.roughness = d.rough;
           if (d.color !== undefined) m1.color.setHex(d.color);
         } else {

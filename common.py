@@ -16,7 +16,7 @@ ARCH_W = 1420        # 連結器拱形開口寬（車頭外觀圖）
 RAIL = -550          # 軌面高
 
 # ---------------- 材質 ----------------
-WHITE = 'mat("white_paint", color=(0.95,0.96,0.97), metallic=0.1, roughness=0.3)'
+WHITE = 'mat("white_paint", color=(0.95,0.96,0.97), metallic=0.32, roughness=0.28)'   # 白色金屬烤漆
 BLACK = 'mat("black_band", color=(0.06,0.07,0.09), metallic=0.4, roughness=0.25)'
 GLASS = 'mat("glass", color=(0.16,0.20,0.27), metallic=0.7, roughness=0.06)'
 WSGLASS = 'mat("windshield", color=(0.12,0.14,0.20), metallic=0.8, roughness=0.04)'
