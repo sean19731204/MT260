@@ -177,10 +177,9 @@
 
   // 材質名稱 → 設定。tile：貼圖重複一次的實際尺寸（公尺）；bump：凹凸強度
   const DETAIL = {
-    // 藍色腰帶（車頭 V 形與車身側面）：金屬藍烤漆＋亮片＋透明亮光漆
-    blue_stripe: { gen: 'paint', tile: 1.2, bump: 0.2, rough: 0.24,
-                   phys: { metalness: 0.7, clearcoat: 1.0, clearcoatRoughness: 0.04 },
-                   flake: { tile: 0.18, bump: 0.3 } },
+    // 藍色腰帶（車頭 V 形與車身側面）：LED 燈條，乳白擴散罩＋亮光表層，本身發光
+    blue_stripe: { gen: 'gloss', tile: 1.2, bump: 0.05, rough: 0.3,
+                   phys: { metalness: 0.0, clearcoat: 1.0, clearcoatRoughness: 0.05 } },
     // 白色金屬烤漆：金屬底漆＋亮片＋透明亮光漆（clearcoat）
     white_paint: { gen: 'paint', tile: 1.2, bump: 0.25, rough: 0.3, color: 0xf6f8fb,
                    phys: { metalness: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.04 },
@@ -341,11 +340,65 @@
       swaps.push([o, m0, m1]);
       o.material = m1;
     });
+    const halos = addGlow(THREE, root);
     return {
       count: swaps.length,
-      setEnabled(on) { swaps.forEach(([o, m0, m1]) => { o.material = on ? m1 : m0; }); },
+      setEnabled(on) { swaps.forEach(([o, m0, m1]) => { o.material = on ? m1 : m0; }); halos.forEach(h => { h.visible = on; }); },
     };
   }
 
-  window.WenhuTextures = { apply };
+  // 晴天天空環境貼圖（取代灰色攝影棚光）：上藍下灰的漸層、太陽與幾朵雲，供玻璃與烤漆反射
+  function skyEnvironment(THREE, renderer) {
+    const sc = new THREE.Scene();
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 24), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `varying vec3 vP;
+        void main(){
+          float h = vP.y;
+          vec3 zen = vec3(0.10,0.32,0.85), hor = vec3(0.80,0.88,0.98), gnd = vec3(0.34,0.36,0.40);
+          vec3 c = h > 0.0 ? mix(hor, zen, pow(h, 0.55)) : mix(hor * 0.85, gnd, pow(-h, 0.4));
+          gl_FragColor = vec4(c * 1.15, 1.0);
+        }`,
+    }));
+    sc.add(sky);
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(2.2, 16, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.96, 0.88).multiplyScalar(30) }));
+    sun.position.set(-6, 9, 7).normalize().multiplyScalar(45); sc.add(sun);
+    const cloudMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 1, 1).multiplyScalar(1.6) });
+    [[20, 9, -35, 9], [-28, 7, -30, 7], [35, 12, 18, 8], [-38, 10, 20, 10], [5, 14, 40, 7], [-12, 6, -42, 6]].forEach(([x, y, z, r]) => {
+      const c = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 8), cloudMat);
+      c.position.set(x, y, z); c.scale.set(1.6, 0.45, 1.0); c.lookAt(0, y, 0); sc.add(c);
+    });
+    const pm = new THREE.PMREMGenerator(renderer);
+    const tex = pm.fromScene(sc, 0.02).texture;
+    pm.dispose();
+    return tex;
+  }
+
+  // 大燈光暈（加法混合的柔光圖片，放在每顆燈的正前方）
+  function addGlow(THREE, root) {
+    const c = canvas(128, 128), ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(235,245,255,0.75)');
+    g.addColorStop(0.45, 'rgba(170,205,255,0.22)'); g.addColorStop(1, 'rgba(120,170,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false });
+    const halos = [];
+    root.updateMatrixWorld(true);
+    const lamps = [];
+    root.traverse(o => { if (o.isMesh && o.material && o.material.name === 'lamp') lamps.push(o); });
+    lamps.forEach(o => {
+      const b = new THREE.Box3().setFromObject(o), ctr = b.getCenter(new THREE.Vector3());
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(b.min.x - 0.16, ctr.y, ctr.z);
+      sp.scale.set(0.36, 0.36, 1);
+      sp.renderOrder = 10;
+      root.add(sp); halos.push(sp);
+    });
+    return halos;
+  }
+
+  window.WenhuTextures = { apply, skyEnvironment, addGlow };
+
 })();

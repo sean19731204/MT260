@@ -147,8 +147,10 @@ r.toneMapping=THREE.NeutralToneMapping;r.outputColorSpace=THREE.SRGBColorSpace;
 stage.prepend(r.domElement);
 
 const scene=new THREE.Scene();
-scene.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture;
-scene.add(new THREE.HemisphereLight(0xffffff,0x667788,0.9));
+// 晴天天空環境光（textures.js 提供；載入失敗時退回攝影棚光）
+try{scene.environment=window.WenhuTextures.skyEnvironment(THREE,r)}
+catch(e){scene.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),0.04).texture}
+scene.add(new THREE.HemisphereLight(0xdcebff,0x8d939b,0.8));
 const sun=new THREE.DirectionalLight(0xffffff,1.6);sun.position.set(-6,9,7);scene.add(sun);
 
 // 車廂內部補光群組（進入內裝或開啟剖面時啟用）

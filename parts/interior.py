@@ -29,8 +29,10 @@ DOORS = [(2682.0, 4182.0), (8858.0, 10358.0)]
 MAT_FLOOR = 'mat("int_floor", color=(0.72,0.73,0.74), roughness=0.75)'
 MAT_SILL = 'mat("int_sill", color=(0.48,0.50,0.52), metallic=0.6, roughness=0.4)'
 MAT_WALL = 'mat("int_wall", color=(0.88,0.89,0.90), roughness=0.55)'
-MAT_SEAT = 'mat("int_seat", color=(0.12,0.46,0.78), roughness=0.42)'
-MAT_SEAT_PRI = 'mat("int_seat_priority", color=(0.06,0.22,0.52), roughness=0.42)'
+# 一般座椅：淺藍 Pantone 3115 C（sRGB #00C1D5 → 線性 0.000, 0.533, 0.665）
+MAT_SEAT = 'mat("int_seat", color=(0.0,0.533,0.665), roughness=0.42)'
+# 博愛座：深藍 RAL 5013 鈷藍（sRGB #1E213D → 線性 0.013, 0.015, 0.047）
+MAT_SEAT_PRI = 'mat("int_seat_priority", color=(0.013,0.015,0.047), roughness=0.42)'
 MAT_SEAT_BASE = 'mat("int_seat_base", color=(0.76,0.77,0.78), roughness=0.5)'
 # 欄杆、立桿、扶手：RAL 1018 鋅黃（sRGB #F8F32B → 線性 0.939, 0.896, 0.024），橡膠防滑包覆（霧面、非金屬）
 MAT_POLE = 'mat("int_pole", color=(0.939,0.896,0.024), metallic=0.0, roughness=0.82)'
@@ -546,4 +548,10 @@ def build():
             f"at=({(ax0 + ax1) / 2.0 + 120.0:.1f}, {sgn * (aw0 - 2.0):.1f}, {az0 + 85.0:.1f})) | {MAT_AC_LED}"
         )
 
+    # =========================================================================
+    # 13. 車頭觀景區（無人駕駛，透過透明擋風玻璃可看到）：地板與前方控制台
+    # =========================================================================
+    out.append(f"interior_cab_floor = box(1245.0, 2200.0, 10.0, at=({(-1290.0 - 45.0) / 2.0:.1f}, 0, 476.0)) | {MAT_FLOOR}")
+    out.append(f"interior_cab_console = box(300.0, 1600.0, 560.0, at=(-930.0, 0, 762.0)) | {MAT_DISP_FRAME}")
+    out.append(f"interior_cab_console_top = box(310.0, 1610.0, 16.0, at=(-930.0, 0, 1050.0)) | {MAT_EXT_DARK}")
     return out

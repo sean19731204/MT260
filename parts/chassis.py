@@ -15,7 +15,7 @@ from common import (
 # 底盤深灰側裙與設備箱（對照效果圖車底深灰護罩）
 SKIRT = 'mat("chassis_skirt", color=(0.18,0.19,0.21), metallic=0.35, roughness=0.45)'
 # 連結器鑄鋼頭（效果圖中略帶暖灰金屬質感的密著式自動連結器）
-COUPLER_MAT = 'mat("coupler_metal", color=(0.38,0.36,0.34), metallic=0.75, roughness=0.42)'
+COUPLER_MAT = 'mat("coupler_metal", color=(0.30,0.31,0.33), metallic=0.85, roughness=0.32)'   # 鎗灰金屬
 # 輪框與轉向架深色鋼件
 RIM_MAT = 'mat("wheel_rim", color=(0.24,0.25,0.28), metallic=0.75, roughness=0.32)'
 BOGIE_MAT = 'mat("bogie_frame", color=(0.14,0.15,0.17), metallic=0.55, roughness=0.5)'
@@ -60,6 +60,13 @@ def _build_underframe(out):
     out.append(f"chassis_skirt_front = {front_region(front_skirt, 24, 520)} | {SKIRT}")
     rear_skirt = [(-1235, 296), (1235, 296), (1160, -140), (-1160, -140)]
     out.append(f"chassis_skirt_rear = {front_region(rear_skirt, L - 520, L - 24)} | {SKIRT}")
+
+    # 4b. 轉向架區側裙板（依渲染圖：白色車身下方黑色裙板，遮住膠輪上半部；z = -40 .. 296）
+    for tag, x0, x1 in [("F", 24, 2836), ("B", 10204, L - 24)]:
+        for sgn, nm in [(1, "R"), (-1, "L")]:
+            out.append(
+                f"chassis_sideskirt_{tag}{nm} = box({x1 - x0}, 16, 336, at=({(x0 + x1) / 2}, {sgn * 1240}, 128)) | {SKIRT}"
+            )
 
     # 5. 中段車底設備箱群（x = 2860 .. 10180，分 5 艙並留 24 mm 分隔縫，呈現效果圖深灰車底側裙）
     #    斷面上寬 ±1245（z=296，略縮於車身底 ±1270），下寬 ±1155（z=-168），下緣內收

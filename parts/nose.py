@@ -6,7 +6,7 @@
 """
 import math
 from functools import lru_cache
-from common import NOSE, ZT, HW, CHIN, ARCH_W, NOSEP, WHITE, sdist, qbez, fmt, front_region
+from common import NOSE, ZT, HW, CHIN, ARCH_W, NOSEP, WHITE, UNDER, sdist, qbez, fmt, front_region, offset
 
 # ---------------- 側視、平面輪廓 ----------------
 def x_front(z):
@@ -80,13 +80,62 @@ def nose_loft(d=0.0):
     body = ",".join(f"({s:.1f},{fmt([(z, y) for (y, z) in p])})" for s, p in secs)
     return f"loft([{body}], segs=64) | rot(0,-90,0)"
 
+# 車頭內部空間（無人駕駛前方觀景區）：殼厚 60 mm，地板 z=470（高於拱頂），後端留 40 mm 背牆
+CAB_Z0, CAB_Z1 = 470, 2790
+PASSAGE = (645, 400, 2275)          # 通往客室的開口：半寬、下緣、上緣（對齊客室端牆開口）
+
+
+@lru_cache(None)
+def cab_sections(wall=60.0, z0=CAB_Z0, z1=CAB_Z1 - 50, x_first=-1360.0, x_last=-40.0, n=26):
+    """車頭內部空間斷面：距外表面 wall mm、地板 z0、頂 z1；以 (0, 600) 為射線中心求邊界。"""
+    cy0, cz0 = 0.0, 600.0
+    secs = []
+    for i in range(n):
+        t = i / (n - 1)
+        xs = x_first + (x_last - x_first) * 0.5 * (1 - math.cos(t * math.pi))
+        poly = []
+        for k in range(N_RAY):
+            th = 2 * math.pi * k / N_RAY
+            cy, cz = math.cos(th), math.sin(th)
+            def inside(r):
+                y, z = cy0 + r * cy, cz0 + r * cz
+                return (z0 <= z <= z1 and sdist(NOSEP, y, z) <= -wall and X_front(y, z) + wall <= xs)
+            lo, hi = 0.0, 3000.0
+            for _ in range(26):
+                mid = (lo + hi) / 2
+                if inside(mid): lo = mid
+                else: hi = mid
+            poly.append((cy0 + lo * cy, cz0 + lo * cz))
+        secs.append((-xs, poly))
+    return secs
+
+
+def cab_void(grow=0.0):
+    """車頭內部挖空體＋通往客室的通道＋擋風玻璃開口（字串運算式，供各模組 cut 使用）。
+    grow>0 時整體放大 grow mm：給車頭貼皮使用，讓貼皮內面藏在白色車殼裡，避免共面閃爍。"""
+    body = ",".join(f"({s:.1f},{fmt([(z, y) for (y, z) in p])})" for s, p in cab_sections(wall=60.0 - grow))
+    cav = f"loft([{body}], segs=64) | rot(0,-90,0)"
+    hw, z0, z1 = PASSAGE
+    pas = f"box({160 + grow}, {2 * hw + 2 * grow}, {z1 - z0 + 2 * grow}, at=(-20, 0, {(z0 + z1) / 2}))"
+    from parts.front import windshield_poly          # 延後匯入避免循環
+    ws = windshield_poly() if not grow else offset(windshield_poly(), grow)
+    win = front_region(ws, x0=-NOSE - 200, x1=-300)   # 擋風玻璃開口（只穿過前壁）
+    return f"{cav} | union({pas}) | union({win})"
+
+
 def build():
-    # 下方 1420 mm 寬拱形開口：底部寬 1420、兩肩弧收至平頂高 395 mm（對照 refs/車頭外觀圖.jpg）
+    # 下方拱形開口（依渲染圖加大）：底寬 1420、近直立側壁、平頂高 440 mm；內側加深色內襯呈現機構暗部
     hw = ARCH_W / 2
-    right_arch = [(hw, 0)] + qbez((hw, 0), (595, 385), (380, 390), n=10) + [(0, 395)]
+    right_arch = [(hw, 0)] + qbez((hw, 0), (640, 427), (390, 436), n=10) + [(0, 440)]
     arch_top = right_arch + [(-y, z) for (y, z) in reversed(right_arch[:-1])]
     arch = [(-hw, -60), (hw, -60)] + arch_top
+    x_back = -NOSE + 520
     return [
-        f"_arch = {front_region(arch, x0=-NOSE - 200, x1=-NOSE + 520)}",
-        f"nose_shell = {nose_loft()} | cut(_arch) | {WHITE} | smooth(40)",
+        f"_arch = {front_region(arch, x0=-NOSE - 200, x1=x_back)}",
+        f"_cabvoid = {cab_void()}",
+        f"nose_shell = {nose_loft()} | cut(_arch) | cut(_cabvoid) | {WHITE} | smooth(40)",
+        # 深色內襯：拱形開口內 14 mm 厚的頂、側壁與背牆
+        f"_ao = {front_region(arch, x0=-NOSE - 200, x1=x_back + 2)}",
+        f"_ai = {front_region(offset(arch, -14), x0=-NOSE - 250, x1=x_back - 12)}",
+        f"nose_arch_liner = {nose_loft()} | intersect(_ao) | cut(_ai) | {UNDER}",
     ]
