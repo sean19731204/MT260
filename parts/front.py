@@ -12,7 +12,7 @@ CHROME = 'mat("chrome_trim", color=(0.80,0.81,0.83), metallic=1.0, roughness=0.3
 BLUE_LED = 'mat("blue_led", color=(0.0,0.16,0.95), metallic=0.3, roughness=0.18, emissive=(0.0,0.14,1.0), emissive_strength=0.75)'
 CYAN_LINE = 'mat("cyan_line", color=(0.0,0.55,0.65), emissive=(0.0,0.75,0.85), emissive_strength=1.4, roughness=0.25)'
 LAMP_CORE = 'mat("lamp_core", color=(1,1,1), emissive=(1.0,1.0,1.0), emissive_strength=8)'
-from parts.nose import nose_loft
+from parts.nose import nose_loft, cab_void
 
 
 def mask_poly():
@@ -110,13 +110,16 @@ def logo_yz(dx, dy):
 
 
 def build():
-    out = []
+    # 車頭貼皮：挖掉放大 6 mm 的車頭內部空間（內面藏進白色車殼），並清掉背牆區（x > -60）殘留，讓車頭內部淨空
+    out = [f"_cabvoid = {cab_void(grow=6.0)} | union(box(70, 3000, 2745, at=(-25, 0, 1372.5)))"]
     # 黑色梯形面罩（最底層貼皮 d=8；後緣延伸至 x=-2，與車身車頂灰帶 x=0 接縫對齊消除白縫）
     skin(out, "front_mask", nose_loft(8), front_region(mask_poly(), x1=-2.0), BLACK)
 
     # 擋風玻璃（d=16，淺灰反光）＋ 銀色細框（d=17，外擴 30 mm 並壓住玻璃邊 4 mm）
     ws = windshield_poly()
-    skin(out, "front_windshield", nose_loft(16), front_region(ws), WSGLASS)
+    # 透明擋風玻璃：厚 10 mm 的薄殼（d=6..16），後方為挖空的車頭觀景區
+    out.append(f"_r = {front_region(ws)}")
+    out.append(f"front_windshield = {nose_loft(16)} | cut({nose_loft(6)}) | intersect(_r) | {WSGLASS} | smooth(40)")
     out.append(f"_ro = {front_region(offset(ws, 30))}")
     out.append(f"_ri = {front_region(offset(ws, -4))}")
     out.append(f"front_wsframe = {nose_loft(17)} | intersect(_ro) | cut(_ri) | {CHROME} | smooth(40)")
@@ -129,8 +132,9 @@ def build():
     brow_c_path = [(-505.0, 576.0), (-255.0, 560.0), (0.0, 555.0), (255.0, 560.0), (505.0, 576.0)]
     skin(out, "front_browC", nose_loft(13.6), front_region(strip(brow_c_path, 22)), BLUE_LED)
     # 面罩下緣青色細線（寬 10 mm，位於藍色燈條下方）
-    cyan_path = [(-540.0, 540.0), (-300.0, 526.0), (0.0, 522.0), (300.0, 526.0), (540.0, 540.0)]
-    skin(out, "front_cyanline", nose_loft(13.4), front_region(strip(cyan_path, 10)), CYAN_LINE)
+    cyan_path = [(-540.0, 541.0), (-300.0, 527.5), (0.0, 523.5), (300.0, 527.5), (540.0, 541.0)]
+    out.append(f"_r = {front_region(strip(cyan_path, 10))}")
+    out.append(f"front_cyanline = {nose_loft(13.4)} | cut(box(1500, 3000, 3000, at=(-650, 0, 1000))) | intersect(_r) | {CYAN_LINE}")
 
     # 斜置大燈：深色燈殼（d=12）＋鍍鉻飾圈（d=13）＋每側兩顆燈：鍍鉻反射杯（d=17）、燈罩（d=21）、LED 燈芯（d=25）
     for sgn, nm in [(1, "R"), (-1, "L")]:
@@ -149,4 +153,8 @@ def build():
     out.append(f'front_logo_g = {nose_loft(20)} | intersect(_r) | mat("logo_green", color=(0.02,0.04,0.02), roughness=0.6, emissive=(0.263,0.690,0.227), emissive_strength=1)')
     out.append(f"_r = {front_region(logo_yz(97, 83))}")
     out.append(f'front_logo_b = {nose_loft(20)} | intersect(_r) | mat("logo_blue", color=(0.0,0.02,0.04), roughness=0.6, emissive=(0.0,0.471,0.702), emissive_strength=1)')
+    # 除擋風玻璃外，所有車頭貼皮都挖掉內部空間與擋風玻璃開口，避免實心擋住視線
+    for i, line in enumerate(out):
+        if line.startswith("front_") and not line.startswith(("front_windshield ", "front_cyanline ")) and " | mat(" in line:
+            out[i] = line.replace(" | mat(", " | cut(_cabvoid) | mat(", 1)
     return out

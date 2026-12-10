@@ -94,7 +94,9 @@ def build():
     for idx, expr in enumerate(cut_exprs):
         out.append(f"_wcut{idx} = {expr}")
 
-    body_ops = f"{body_extrude()} | cut(_inner_cav)"
+    # 前端牆開口：通往車頭觀景區（寬 1290、高 400..2275，對齊客室端牆開口）
+    out.append("_front_pass = box(200, 1290, 1875, at=(40, 0, 1337.5))")
+    body_ops = f"{body_extrude()} | cut(_inner_cav) | cut(_front_pass)"
     for idx in range(len(cut_exprs)):
         body_ops += f" | cut(_wcut{idx})"
     out.append(f"livery_body = {body_ops} | {WHITE} | smooth(40)")
