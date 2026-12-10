@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>文湖線模型車 3D 檢視</title>
-<meta name="claude:search" content="文湖線模型車的互動式 3D 模型檢視網頁，可拖曳旋轉、縮放，並切換車頭斜視、正面、側面、俯視、車尾、車廂內裝與縱向剖面等視角。白色中空透窗車身配黑色窗帶與藍色飾條，車頭具擋風玻璃、藍眉燈、雙眼大燈與密著式連結器，車內具完整座椅、扶手拉環、燈具、顯示器與消防通訊設備，車底具雙軸獨立膠輪轉向架與高架導軌。">
+<meta name="claude:search" content="文湖線模型車的互動式 3D 模型檢視網頁，可拖曳旋轉、縮放，並切換車頭斜視、正面、側面、俯視、車尾、車廂內裝與縱向剖面等視角，並可開關材質貼圖（烤漆、不鏽鋼、防滑地板、混凝土、顯示器畫面）。白色中空透窗車身配黑色窗帶與藍色飾條，車頭具擋風玻璃、藍眉燈、雙眼大燈與密著式連結器，車內具完整座椅、扶手拉環、燈具、顯示器與消防通訊設備，車底具雙軸獨立膠輪轉向架與高架導軌。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;700&display=swap" rel="stylesheet">
 <style>
@@ -73,6 +73,7 @@ ul{margin:0;padding-left:1.2em}li{margin:6px 0}
     <span class="sep"></span>
     <button id="cut" aria-pressed="false">剖面</button>
     <button id="spin" aria-pressed="false">自動旋轉</button>
+    <button id="tex" aria-pressed="true">材質</button>
     <button id="track" aria-pressed="true">軌道</button>
   </div>
 </div>
@@ -90,6 +91,7 @@ ul{margin:0;padding-left:1.2em}li{margin:6px 0}
     <ul id="colors"></ul>
     <h2 style="margin-top:24px">模型說明</h2>
     <ul class="note">
+      <li>「材質」按鈕可開關貼圖：車身烤漆橘皮紋、不鏽鋼髮絲紋、防滑顆粒地板、座椅與壁板細紋、混凝土與輪胎胎紋，以及到站顯示器、目的地看板與海報顯示器畫面；貼圖由程式即時產生，不需另外下載。</li>
       <li>以 Sculta 純 Rust 建模引擎建置，全車 480 件封閉實體均通過嚴格幾何檢核（零破面、零非流形）。</li>
       <li>中空透窗車身搭配車頭雙曲外殼、藍眉燈、斜置雙眼大燈與台北捷運綠藍標誌；車尾為平面端牆。</li>
       <li>依施工圖 P3–P6 建置完整內裝：亮藍／深藍雙色座椅、立柱扶手與吊環、輪椅區扶手、主燈／門側燈／間接燈條、到站與海報顯示器、滅火器箱及緊急通話器。</li>
@@ -100,6 +102,7 @@ ul{margin:0;padding-left:1.2em}li{margin:6px 0}
 
 <!-- 傳統 script 載入模型資料，支援直接雙擊 file:// 免伺服器開啟 -->
 <script src="wenhu-model-data.js"></script>
+<script src="textures.js" charset="utf-8"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -255,6 +258,13 @@ spin.addEventListener('click',()=>{
   if(ctl.autoRotate&&!anim)ctl.target.copy(C);
 });
 
+const texBtn=document.getElementById('tex');let texCtl=null;
+texBtn.addEventListener('click',()=>{
+  const on=texBtn.getAttribute('aria-pressed')!=='true';
+  texBtn.setAttribute('aria-pressed',on);
+  if(texCtl)texCtl.setEnabled(on);
+});
+
 const trackBtn=document.getElementById('track');let trackParts=[];
 trackBtn.addEventListener('click',()=>{
   const on=trackBtn.getAttribute('aria-pressed')!=='true';
@@ -290,6 +300,13 @@ function loadFromBase64(b64){
           o.visible=trackOn;
         }
       });
+      // 程式產生的材質貼圖（textures.js）；失敗時仍顯示純色模型
+      try{
+        if(window.WenhuTextures){
+          texCtl=window.WenhuTextures.apply(THREE,g.scene);
+          texCtl.setEnabled(texBtn.getAttribute('aria-pressed')==='true');
+        }
+      }catch(e){console.warn('材質貼圖套用失敗',e);texBtn.hidden=true}
       scene.add(g.scene);
       load.remove();
     },fail);
