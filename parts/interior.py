@@ -32,7 +32,10 @@ MAT_WALL = 'mat("int_wall", color=(0.88,0.89,0.90), roughness=0.55)'
 MAT_SEAT = 'mat("int_seat", color=(0.12,0.46,0.78), roughness=0.42)'
 MAT_SEAT_PRI = 'mat("int_seat_priority", color=(0.06,0.22,0.52), roughness=0.42)'
 MAT_SEAT_BASE = 'mat("int_seat_base", color=(0.76,0.77,0.78), roughness=0.5)'
-MAT_POLE = 'mat("int_pole", color=(0.78,0.80,0.82), metallic=0.9, roughness=0.22)'
+# 欄杆、立桿、扶手：RAL 1018 鋅黃（sRGB #F8F32B → 線性 0.939, 0.896, 0.024），橡膠防滑包覆（霧面、非金屬）
+MAT_POLE = 'mat("int_pole", color=(0.939,0.896,0.024), metallic=0.0, roughness=0.82)'
+# 門把、拉環吊帶：維持不鏽鋼
+MAT_STEEL_TRIM = 'mat("int_steel_trim", color=(0.78,0.80,0.82), metallic=0.9, roughness=0.22)'
 MAT_STRAP = 'mat("int_strap", color=(0.10,0.52,0.88), roughness=0.4)'
 MAT_LIGHT = 'mat("int_light", color=(1.0,0.99,0.96), emissive=(0.95,0.96,1.0), emissive_strength=2.0, roughness=0.2)'
 MAT_DISP_FRAME = 'mat("int_disp_frame", color=(0.12,0.13,0.15), metallic=0.3, roughness=0.35)'
@@ -117,7 +120,7 @@ _GRIP_IN = [(-10.0, -20.0), (10.0, -20.0), (35.0, -92.0), (-35.0, -92.0)]
 def _add_strap(out, name, x, y, z_rail, face_x):
     """一個拉環：不鏽鋼吊帶＋藍色梯形握把。face_x=True 時握把平面為 XZ（側視可見三角形）。"""
     z_top = z_rail - 10.0
-    out.append(f"{name}_stem = box(10, 10, 150, at=({x:.1f}, {y:.1f}, {z_top - 70.0:.1f})) | {MAT_POLE}")
+    out.append(f"{name}_stem = box(10, 10, 150, at=({x:.1f}, {y:.1f}, {z_top - 70.0:.1f})) | {MAT_STEEL_TRIM}")
     zg = z_top - 140.0
     if face_x:
         o = [(x + u, zg + v) for (u, v) in _GRIP_OUT]
@@ -511,7 +514,7 @@ def build():
         out.append(f"_r = {side_region([(mid - 9, dz0), (mid + 9, dz0), (mid + 9, dz1), (mid - 9, dz1)], -1800, 0)}")
         out.append(f"interior_door_seam_{di} = {_shell(-76, -100, dx0, dx1)} | intersect(_r) | {MAT_WIN_RUBBER}")
         for j, hx in enumerate((mid - 75.0, mid + 75.0)):
-            out.append(f"interior_door_handle_{di}{j} = box(22.0, 18.0, 130.0, at=({hx:.1f}, {-(Y_WALL - 40.0):.1f}, {Z_FLOOR + 910.0:.1f})) | {MAT_POLE}")
+            out.append(f"interior_door_handle_{di}{j} = box(22.0, 18.0, 130.0, at=({hx:.1f}, {-(Y_WALL - 40.0):.1f}, {Z_FLOOR + 910.0:.1f})) | {MAT_STEEL_TRIM}")
 
     # =========================================================================
     # 11. 側窗內側黑色膠條窗框（寬 45 mm，兩側）

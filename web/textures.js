@@ -52,6 +52,15 @@
     paint() { const n = fbm(S, 6, 11); return grayCanvas(S, (x, y) => 0.95 + 0.05 * n[y * S + x]); },
     // 金屬烤漆細微亮片（高頻隨機點，作為凹凸貼圖產生閃點）
     flake() { const r = rng(91); return grayCanvas(S, () => { const v = r(); return v > 0.93 ? 1 : 0.55 + 0.25 * v; }); },
+    // 橡膠防滑紋：菱形凸點顆粒（欄杆包覆）
+    grip() {
+      const cell = 16, n = fbm(S, 4, 57);
+      return grayCanvas(S, (x, y) => {
+        const u = ((x + y) % cell) / cell - 0.5, v = ((x - y + S * 4) % cell) / cell - 0.5;
+        const d = Math.abs(u) + Math.abs(v);                // 菱形距離
+        return (d < 0.32 ? 1 : 0.8) * (0.94 + 0.06 * n[y * S + x]);
+      });
+    },
     // 黑色窗帶、面罩：細微光澤變化
     gloss() { const n = fbm(S, 5, 23); return grayCanvas(S, (x, y) => 0.9 + 0.1 * n[y * S + x]); },
     // 不鏽鋼髮絲紋（沿 u 方向的細線）
@@ -168,6 +177,10 @@
 
   // 材質名稱 → 設定。tile：貼圖重複一次的實際尺寸（公尺）；bump：凹凸強度
   const DETAIL = {
+    // 藍色腰帶（車頭 V 形與車身側面）：金屬藍烤漆＋亮片＋透明亮光漆
+    blue_stripe: { gen: 'paint', tile: 1.2, bump: 0.2, rough: 0.24,
+                   phys: { metalness: 0.7, clearcoat: 1.0, clearcoatRoughness: 0.04 },
+                   flake: { tile: 0.18, bump: 0.3 } },
     // 白色金屬烤漆：金屬底漆＋亮片＋透明亮光漆（clearcoat）
     white_paint: { gen: 'paint', tile: 1.2, bump: 0.25, rough: 0.3, color: 0xf6f8fb,
                    phys: { metalness: 0.32, clearcoat: 1.0, clearcoatRoughness: 0.04 },
@@ -177,7 +190,8 @@
     door: { gen: 'brushed', tile: 0.8, bump: 0.3 },
     win_frame: { gen: 'brushed', tile: 0.6, bump: 0.2 },
     steel: { gen: 'brushed', tile: 0.5, bump: 0.3 },
-    int_pole: { gen: 'brushed', tile: 0.3, bump: 0.2, rough: 0.25 },
+    int_pole: { gen: 'grip', tile: 0.08, bump: 1.2, rough: 0.82 },        // RAL 1018 鋅黃橡膠防滑包覆
+    int_steel_trim: { gen: 'brushed', tile: 0.3, bump: 0.2, rough: 0.25 },
     int_sill: { gen: 'brushed', tile: 0.4, bump: 0.3 },
     coupler_metal: { gen: 'grime', tile: 0.5, bump: 0.8 },
     underframe: { gen: 'grime', tile: 1.0, bump: 0.8 },
@@ -300,6 +314,7 @@
           const p = new THREE.MeshPhysicalMaterial({ name: m0.name, color: m0.color.clone(),
             metalness: d.phys.metalness, roughness: m0.roughness,
             clearcoat: d.phys.clearcoat, clearcoatRoughness: d.phys.clearcoatRoughness,
+            emissive: m0.emissive ? m0.emissive.clone() : undefined, emissiveIntensity: m0.emissiveIntensity,
             envMapIntensity: 1.3 });
           m1.dispose(); m1 = p;
         }
