@@ -10,7 +10,8 @@
 座標：X=車長（0..13040，車頭朝 -X）、Y=車寬（±1345）、Z=高（車底 300、車頂 2858）；單位 mm。
 """
 import math
-from common import L, fmt
+from common import L, BODY, fmt, offset, side_region, rrect
+from parts.livery import WINDOWS, WIN_Z0, WIN_Z1, DWIN_Z0, DWIN_Z1, door_windows
 
 # ---------------- 內部淨空邊界常數（依 P1–P3 與 livery offset(BODY,-80) 內腔定案對齊） ----------------
 X_IN0, X_IN1 = 85.0, L - 85.0       # 車廂前後端內腔 X（livery 內腔 80..12960，保留 5 mm 避共面）
@@ -32,7 +33,7 @@ MAT_SEAT = 'mat("int_seat", color=(0.12,0.46,0.78), roughness=0.42)'
 MAT_SEAT_PRI = 'mat("int_seat_priority", color=(0.06,0.22,0.52), roughness=0.42)'
 MAT_SEAT_BASE = 'mat("int_seat_base", color=(0.76,0.77,0.78), roughness=0.5)'
 MAT_POLE = 'mat("int_pole", color=(0.78,0.80,0.82), metallic=0.9, roughness=0.22)'
-MAT_STRAP = 'mat("int_strap", color=(0.85,0.86,0.87), roughness=0.55)'
+MAT_STRAP = 'mat("int_strap", color=(0.10,0.52,0.88), roughness=0.4)'
 MAT_LIGHT = 'mat("int_light", color=(1.0,0.99,0.96), emissive=(0.95,0.96,1.0), emissive_strength=2.0, roughness=0.2)'
 MAT_DISP_FRAME = 'mat("int_disp_frame", color=(0.12,0.13,0.15), metallic=0.3, roughness=0.35)'
 MAT_PIS_SCR = 'mat("int_pis_screen", color=(0.08,0.10,0.12), emissive=(0.95,0.55,0.12), emissive_strength=1.2, roughness=0.25)'
@@ -41,6 +42,15 @@ MAT_EXT_BOX = 'mat("int_ext_box", color=(0.74,0.75,0.76), roughness=0.5)'
 MAT_EXT_RED = 'mat("int_ext_red", color=(0.82,0.08,0.06), metallic=0.2, roughness=0.35)'
 MAT_EXT_DARK = 'mat("int_ext_dark", color=(0.12,0.12,0.13), roughness=0.45)'
 MAT_INTERCOM = 'mat("int_intercom", color=(0.72,0.74,0.76), metallic=0.8, roughness=0.3)'
+MAT_DOOR_LED = 'mat("int_door_led", color=(0.25,1.0,0.45), emissive=(0.2,1.0,0.4), emissive_strength=2.5, roughness=0.3)'
+MAT_PART_GLASS = 'mat("int_part_glass", color=(0.80,0.92,0.88), metallic=0.1, roughness=0.05, alpha=0.30)'
+MAT_DOOR_PANEL = 'mat("int_door_panel", color=(0.80,0.81,0.82), metallic=0.75, roughness=0.32)'
+MAT_DOOR_BOARD = 'mat("int_door_board", color=(0.07,0.06,0.06), metallic=0.2, roughness=0.3)'
+MAT_WIN_RUBBER = 'mat("int_win_rubber", color=(0.05,0.05,0.06), roughness=0.6)'
+MAT_AC = 'mat("int_ac", color=(0.93,0.94,0.95), roughness=0.35)'
+MAT_AC_LED = 'mat("int_ac_led", color=(0.1,0.3,0.9), emissive=(0.1,0.3,1.0), emissive_strength=1.5)'
+MAT_ALARM = 'mat("int_alarm", color=(0.80,0.06,0.05), metallic=0.2, roughness=0.35)'
+MAT_PIS_FRAME = 'mat("int_pis_frame", color=(0.86,0.87,0.88), metallic=0.3, roughness=0.35)'
 MAT_RED_BTN = 'mat("int_red_btn", color=(0.90,0.06,0.05), emissive=(0.50,0.02,0.02), emissive_strength=0.4, roughness=0.3)'
 
 
@@ -64,122 +74,108 @@ def _seat_profile_yz(sgn):
     y_back_top_in = y_back - 55.0   # 1180（椅背頂前緣）
     y_back_bot_in = y_back - 115.0  # 1120（椅背底微前傾折點）
     pts = [
-        (y_front, Z_FLOOR + 372.0),
-        (y_back, Z_FLOOR + 372.0),
-        (y_back, Z_FLOOR + 815.0),
-        (y_back_top_in, Z_FLOOR + 815.0),
-        (y_back_bot_in, Z_FLOOR + 429.0),
-        (y_front + 18.0, Z_FLOOR + 429.0),
-        (y_front, Z_FLOOR + 412.0),
+        (y_front, Z_FLOOR + 380.0),
+        (y_back, Z_FLOOR + 380.0),
+        (y_back, Z_FLOOR + 870.0),
+        (y_back - 50.0, Z_FLOOR + 870.0),
+        (y_back - 85.0, Z_FLOOR + 448.0),
+        (y_front + 18.0, Z_FLOOR + 448.0),
+        (y_front, Z_FLOOR + 428.0),
     ]
     return [(sgn * y, z) for (y, z) in pts]
 
 
-def _seat_side_panel_yz(sgn):
-    """座椅兩端側封板輪廓（P5：座椅外掛後封上側板，下緣順應車壁收窄避免穿透內殼）。"""
-    y_front = Y_SEAT_BACK - 490.0  # 745
-    y_kick = Y_SEAT_BACK - 430.0   # 805
-    pts = [
-        (y_kick, Z_FLOOR),
-        (Y_BASE_BACK, Z_FLOOR),
-        (1240.0, Z_FLOOR + 260.0),      # z=660 處內壁 1245.2
-        (1252.0, Z_FLOOR + 835.0),      # z=1235 處內壁 1265.0
-        (Y_SEAT_BACK - 105.0, Z_FLOOR + 835.0),
-        (y_front, Z_FLOOR + 435.0),
-        (y_front, Z_FLOOR + 355.0),
-    ]
-    return [(sgn * y, z) for (y, z) in pts]
+def _shell(d_out, d_in, x0, x1):
+    """沿車身內壁的薄殼（offset(BODY, d)；d 為負值代表往車內），供門內板、窗框貼皮使用。"""
+    outer = [(z, y) for (y, z) in offset(BODY, d_out)]
+    inner = [(z, y) for (y, z) in offset(BODY, d_in)]
+    return f"extrude2d({fmt(outer)}, {-x1:.1f}, {-x0:.1f}, holes=[{fmt(inner)}]) | rot(0,-90,0)"
 
 
-def _add_seat_unit(out, tag, sgn, x0, x1, priority_sides):
-    """建立一組座椅（含踢腳封板、背後 9mm 補板、兩端側板、一般座與博愛座分色）。
-    priority_sides: 集合，可含 'L'（x0 端 1 座為深藍博愛座）、'R'（x1 端 1 座為深藍博愛座）。
-    """
-    panel_t = 28.0
-    ix0, ix1 = x0 + panel_t, x1 - panel_t
-    span = ix1 - ix0
+def _side(poly_xz, sgn):
+    """側視 (x,z) 區域，只取單側（sgn=+1 → +Y，-1 → -Y）。"""
+    return side_region(poly_xz, 0, 1800) if sgn > 0 else side_region(poly_xz, -1800, 0)
 
-    # 1. 底座踢腳封板（dz = 0..372，後緣控制在 Y_BASE_BACK=1198 內以避開下收車壁）
-    base_y0 = Y_SEAT_BACK - 420.0   # 815
-    base_y1 = Y_BASE_BACK           # 1198
-    base_d = base_y1 - base_y0      # 383 mm
-    base_yc = sgn * (base_y0 + base_y1) / 2.0
-    out.append(
-        f"interior_seat_base_{tag} = box({span:.1f}, {base_d:.1f}, 372.0, "
-        f"at=({(ix0 + ix1) / 2.0:.1f}, {base_yc:.1f}, {Z_FLOOR + 186.0:.1f})) | {MAT_SEAT_BASE}"
-    )
 
-    # 2. 背後 9mm 封板（P5：木作 9mm 補座椅斜差，位於 z=772..1217，y=1235..1245 < 1249.8）
-    shim_yc = sgn * (Y_SEAT_BACK + 5.0)
+def _ring_xz(outer, inner, y0, y1):
+    """側視平面上的環形（含內洞），沿 Y 擠出 y0..y1。"""
+    return f"extrude2d({fmt(outer)}, {-y1:.1f}, {-y0:.1f}, holes=[{fmt(inner)}]) | rot(90,0,0)"
+
+
+def _ring_yz(outer, inner, x0, x1):
+    """正視平面上的環形（含內洞），沿 X 擠出 x0..x1。"""
+    o = [(z, y) for (y, z) in outer]
+    i = [(z, y) for (y, z) in inner]
+    return f"extrude2d({fmt(o)}, {-x1:.1f}, {-x0:.1f}, holes=[{fmt(i)}]) | rot(0,-90,0)"
+
+
+# 拉環握把（梯形環：上窄下寬，高 110、底寬 112、截面 18）
+_GRIP_OUT = [(-22.0, 0.0), (22.0, 0.0), (56.0, -110.0), (-56.0, -110.0)]
+_GRIP_IN = [(-10.0, -20.0), (10.0, -20.0), (35.0, -92.0), (-35.0, -92.0)]
+
+
+def _add_strap(out, name, x, y, z_rail, face_x):
+    """一個拉環：不鏽鋼吊帶＋藍色梯形握把。face_x=True 時握把平面為 XZ（側視可見三角形）。"""
+    z_top = z_rail - 10.0
+    out.append(f"{name}_stem = box(10, 10, 150, at=({x:.1f}, {y:.1f}, {z_top - 70.0:.1f})) | {MAT_POLE}")
+    zg = z_top - 140.0
+    if face_x:
+        o = [(x + u, zg + v) for (u, v) in _GRIP_OUT]
+        i = [(x + u, zg + v) for (u, v) in _GRIP_IN]
+        out.append(f"{name} = {_ring_xz(o, i, y - 9.0, y + 9.0)} | {MAT_STRAP}")
+    else:
+        o = [(y + u, zg + v) for (u, v) in _GRIP_OUT]
+        i = [(y + u, zg + v) for (u, v) in _GRIP_IN]
+        out.append(f"{name} = {_ring_yz(o, i, x - 9.0, x + 9.0)} | {MAT_STRAP}")
+
+
+def _add_bench(out, tag, sgn, x0, x1, pri=0):
+    """懸臂式長椅（坐墊＋椅背一體，靠牆固定，下方淨空）。pri：靠車頭端（x0 側）深藍博愛座數。"""
+    span = x1 - x0
+    n = max(1, round(span / 525.0))
+    seat_w = span / n
+    prof = _seat_profile_yz(sgn)
+    if pri:
+        xm = x0 + seat_w * pri
+        out.append(f"interior_seat_{tag}_pri = {_extrude_x(prof, x0, xm - 2.0)} | {MAT_SEAT_PRI}")
+        out.append(f"interior_seat_{tag}_main = {_extrude_x(prof, xm + 2.0, x1)} | {MAT_SEAT}")
+    else:
+        out.append(f"interior_seat_{tag} = {_extrude_x(prof, x0, x1)} | {MAT_SEAT}")
+    # 椅背後方 10 mm 補板與懸臂支架（貼牆，從正面看不到底座）
     out.append(
         f"interior_seat_shim_{tag} = box({span:.1f}, 10.0, 445.0, "
-        f"at=({(ix0 + ix1) / 2.0:.1f}, {shim_yc:.1f}, {Z_FLOOR + 595.0:.1f})) | {MAT_SEAT_BASE}"
+        f"at=({(x0 + x1) / 2.0:.1f}, {sgn * (Y_SEAT_BACK + 5.0):.1f}, {Z_FLOOR + 595.0:.1f})) | {MAT_SEAT_BASE}"
+    )
+    out.append(
+        f"interior_seat_brk_{tag} = box({span - 40.0:.1f}, 60.0, 40.0, "
+        f"at=({(x0 + x1) / 2.0:.1f}, {sgn * (Y_SEAT_BACK - 35.0):.1f}, {Z_FLOOR + 352.0:.1f})) | {MAT_SEAT_BASE}"
     )
 
-    # 3. 座椅本體分段（深藍博愛座與亮藍一般座）
-    n_seats = 6 if span > 2000.0 else 2
-    seat_w = span / n_seats
-    prof = _seat_profile_yz(sgn)
-    gap = 4.0  # 分色座間細縫，避免共面
-    segs = []
-    if 'L' in priority_sides and 'R' in priority_sides and n_seats >= 3:
-        segs.append(("priL", ix0, ix0 + seat_w - gap / 2, MAT_SEAT_PRI))
-        segs.append(("main", ix0 + seat_w + gap / 2, ix1 - seat_w - gap / 2, MAT_SEAT))
-        segs.append(("priR", ix1 - seat_w + gap / 2, ix1, MAT_SEAT_PRI))
-    elif 'L' in priority_sides and n_seats >= 2:
-        segs.append(("priL", ix0, ix0 + seat_w - gap / 2, MAT_SEAT_PRI))
-        segs.append(("main", ix0 + seat_w + gap / 2, ix1, MAT_SEAT))
-    elif 'R' in priority_sides and n_seats >= 2:
-        segs.append(("main", ix0, ix1 - seat_w - gap / 2, MAT_SEAT))
-        segs.append(("priR", ix1 - seat_w + gap / 2, ix1, MAT_SEAT_PRI))
-    else:
-        segs.append(("main", ix0, ix1, MAT_SEAT))
 
-    for sub, sx0, sx1, mat in segs:
-        out.append(f"interior_seat_{tag}_{sub} = {_extrude_x(prof, sx0, sx1)} | {mat}")
-
-    # 4. 兩端側封板（P5）
-    sp = _seat_side_panel_yz(sgn)
-    out.append(f"interior_seat_side_{tag}_L = {_extrude_x(sp, x0, ix0)} | {MAT_SEAT_BASE}")
-    out.append(f"interior_seat_side_{tag}_R = {_extrude_x(sp, ix1, x1)} | {MAT_SEAT_BASE}")
-
-
-def _add_handstrap_group(out, name, positions, z_rail, axis_along_x=True):
-    """以 union 合併同排拉環為單一合法封閉零件群組（或逐一組合吊帶＋握把）。
-    每個拉環：吊帶 16×8×135 + 實心梯形圓角/矩形握把外框（四條明確重疊 4mm 的邊框，確保 watertight）。
-    """
-    # 注意：Sculta 的 union 若對不相交體合併，測試是否 watertight；為確保極致乾淨與速度，
-    # 每個拉環由吊帶 + 握把（extrude2d 一體封閉或 4 條重疊 box），此處先用獨立小零件命名或分群。
-    # 實作上以吊帶 + 梯形中空握把（4 邊明確重疊 4 mm）union 成單一拉環，每拉環 1 個具名實體，
-    # 60 個簡單 union 速度極快且零布林風險。
-    for idx, (x, y) in enumerate(positions):
-        z_top = z_rail - 8.0
-        z_strap_c = z_top - 62.0          # 吊帶長 132 mm (z_top+4 .. z_top-128)
-        z_ring_top = z_top - 122.0        # 與吊帶重疊 6 mm
-        z_ring_bot = z_ring_top - 102.0   # 握把高 102 mm（總垂長 ~232 mm，底高 dz≈1698）
-        z_ring_mid = (z_ring_top + z_ring_bot) / 2.0
-        w_ring = 96.0                     # 握把寬 96 mm
-        bar_t = 16.0                      # 握把截面厚 16 mm
-        if axis_along_x:
-            # 握把平展於 XZ 平面（與縱向扶手平行）
-            s_strap = f"box(18, 8, 136, at=({x:.1f}, {y:.1f}, {z_strap_c:.1f}))"
-            s_top = f"box({w_ring:.1f}, {bar_t:.1f}, {bar_t:.1f}, at=({x:.1f}, {y:.1f}, {z_ring_top:.1f}))"
-            s_bot = f"box({w_ring:.1f}, {bar_t:.1f}, {bar_t:.1f}, at=({x:.1f}, {y:.1f}, {z_ring_bot:.1f}))"
-            s_l = f"box({bar_t:.1f}, {bar_t:.1f}, 110, at=({x - (w_ring - bar_t) / 2.0:.1f}, {y:.1f}, {z_ring_mid:.1f}))"
-            s_r = f"box({bar_t:.1f}, {bar_t:.1f}, 110, at=({x + (w_ring - bar_t) / 2.0:.1f}, {y:.1f}, {z_ring_mid:.1f}))"
-        else:
-            # 握把平展於 YZ 平面（與門區橫向扶手平行）
-            s_strap = f"box(8, 18, 136, at=({x:.1f}, {y:.1f}, {z_strap_c:.1f}))"
-            s_top = f"box({bar_t:.1f}, {w_ring:.1f}, {bar_t:.1f}, at=({x:.1f}, {y:.1f}, {z_ring_top:.1f}))"
-            s_bot = f"box({bar_t:.1f}, {w_ring:.1f}, {bar_t:.1f}, at=({x:.1f}, {y:.1f}, {z_ring_bot:.1f}))"
-            s_l = f"box({bar_t:.1f}, {bar_t:.1f}, 110, at=({x:.1f}, {y - (w_ring - bar_t) / 2.0:.1f}, {z_ring_mid:.1f}))"
-            s_r = f"box({bar_t:.1f}, {bar_t:.1f}, 110, at=({x:.1f}, {y + (w_ring - bar_t) / 2.0:.1f}, {z_ring_mid:.1f}))"
-        out.append(f"_st0 = {s_strap}")
-        out.append(f"_st1 = {s_top}")
-        out.append(f"_st2 = {s_bot}")
-        out.append(f"_st3 = {s_l}")
-        out.append(f"_st4 = {s_r}")
-        out.append(f"{name}_{idx} = _st0 | union(_st1) | union(_st2) | union(_st3) | union(_st4) | {MAT_STRAP}")
+def _add_partition(out, tag, sgn, xp):
+    """端部長椅靠門側的玻璃隔屏（不鏽鋼框：走道側立柱上接縱向扶手、上緣橫桿接牆）。"""
+    y_in, y_wall = 765.0, 1238.0
+    z0, z1 = Z_FLOOR + 250.0, Z_FLOOR + 1500.0
+    z_rail = Z_FLOOR + 1930.0
+    out.append(
+        f"interior_part_glass_{tag} = box(12.0, {y_wall - y_in - 20.0:.1f}, {z1 - z0 - 30.0:.1f}, "
+        f"at=({xp:.1f}, {sgn * (y_in + y_wall) / 2.0:.1f}, {(z0 + z1) / 2.0:.1f})) | {MAT_PART_GLASS}"
+    )
+    out.append(
+        f"interior_part_post_{tag} = cyl(17, {z_rail - z0 + 6.0:.1f}, axis=z, segs=16, "
+        f"at=({xp:.1f}, {sgn * y_in:.1f}, {(z0 + z_rail) / 2.0:.1f})) | {MAT_POLE}"
+    )
+    out.append(
+        f"interior_part_link_{tag} = cyl(14, {y_in - 620.0 + 16.0:.1f}, axis=y, segs=12, "
+        f"at=({xp:.1f}, {sgn * (y_in + 620.0) / 2.0:.1f}, {z_rail:.1f})) | {MAT_POLE}"
+    )
+    out.append(
+        f"interior_part_top_{tag} = cyl(15, {y_wall - y_in + 10.0:.1f}, axis=y, segs=12, "
+        f"at=({xp:.1f}, {sgn * (y_in + y_wall) / 2.0:.1f}, {z1:.1f})) | {MAT_POLE}"
+    )
+    out.append(
+        f"interior_part_foot_{tag} = box(60.0, 80.0, 40.0, at=({xp:.1f}, {sgn * y_in:.1f}, {z0 - 20.0:.1f})) | {MAT_SEAT_BASE}"
+    )
 
 
 def build():
@@ -240,96 +236,112 @@ def build():
         )
 
     # =========================================================================
-    # 3. 座椅（P3、P5：中央 6 人座長椅 ×2 + 端部 2 人座短椅 ×2，180° 對稱）
+    # 3. 座椅（依 2026 未來車展示效果圖：懸臂式長椅，無踢腳封板）
+    #    司機左手側（-Y）：前端 3 人座、中央 6 人座、後端 3 人座
+    #    司機右手側（+Y）：前端 3 人座、中央 6 人座、後端 2 張單人座
+    #    中央長椅靠車頭端 2 座為深藍博愛座
     # =========================================================================
-    # 兩側中央 6 人座長椅（x = 4945..8095，總長 3150 mm，兩端各 1 深藍博愛座）
     for sgn, sn in [(1, "R"), (-1, "L")]:
-        _add_seat_unit(out, f"mid_{sn}", sgn, 4945.0, 8095.0, {'L', 'R'})
+        _add_bench(out, f"mid_{sn}", sgn, 4945.0, 8095.0, pri=2)
+        _add_bench(out, f"front_{sn}", sgn, 215.0, 1740.0)
+    _add_bench(out, "rear_L", -1, L - 1740.0, L - 215.0)
+    _add_bench(out, "rear_R_0", 1, 11480.0, 12060.0)
+    _add_bench(out, "rear_R_1", 1, 12085.0, 12665.0)
 
-    # 端部 2 人座短椅（180° 對稱：+Y 側在後端窗下，-Y 側在前端窗下，靠門側為博愛座）
-    _add_seat_unit(out, "end_R", 1, 11360.0, 12480.0, {'L'})
-    _add_seat_unit(out, "end_L", -1, 560.0, 1680.0, {'R'})
+    # 端部長椅靠門側：玻璃隔屏＋不鏽鋼扶手框
+    for sgn, sn, xp in [(1, "FR", 1752.0), (-1, "FL", 1752.0), (-1, "BL", L - 1752.0)]:
+        _add_partition(out, sn, sgn, xp)
 
-    # 無座椅端區（輪椅/站立區）靠牆水平靠背扶手（+Y 前端窗下、-Y 後端窗下）
-    for sgn, sn, wx0, wx1 in [(1, "R", 620.0, 1620.0), (-1, "L", 11420.0, 12420.0)]:
-        wy = sgn * (Y_WALL - 55.0)
-        wz = Z_FLOOR + 850.0
-        out.append(f"interior_wc_rail_{sn} = cyl(16, {wx1 - wx0:.1f}, axis=x, segs=16, at=({(wx0 + wx1) / 2.0:.1f}, {wy:.1f}, {wz:.1f})) | {MAT_POLE}")
-        for bi, bx in enumerate([wx0 + 60.0, wx1 - 60.0]):
-            out.append(f"interior_wc_brk_{sn}{bi} = cyl(12, 58.0, axis=y, segs=12, at=({bx:.1f}, {sgn * (Y_WALL - 29.0):.1f}, {wz:.1f})) | {MAT_POLE}")
+    # +Y 後端單人座旁靠牆水平扶手
+    wz = Z_FLOOR + 820.0
+    wx0, wx1 = 10570.0, 11410.0
+    wy = Y_WALL - 55.0
+    out.append(f"interior_wc_rail_R = cyl(16, {wx1 - wx0:.1f}, axis=x, segs=16, at=({(wx0 + wx1) / 2.0:.1f}, {wy:.1f}, {wz:.1f})) | {MAT_POLE}")
+    for bi, bx in enumerate([wx0 + 30.0, wx1 - 30.0]):
+        out.append(f"interior_wc_brk_R{bi} = cyl(12, 58.0, axis=y, segs=12, at=({bx:.1f}, {Y_WALL - 29.0:.1f}, {wz:.1f})) | {MAT_POLE}")
 
     # =========================================================================
-    # 4. 扶手與拉環（P1、P3：縱向水平桿、門區橫桿、垂直立桿、拉環）
+    # 4. 扶手與拉環（縱向扶手在車門處斷開；藍色拉環）
     # =========================================================================
     y_rail = 620.0
     z_rail = Z_FLOOR + 1930.0       # 2330.0
-    rail_x0, rail_x1 = 450.0, L - 450.0
-    hang_h = Z_CEIL - z_rail + 10.0  # 220 mm，嵌入平頂板內 10 mm
-
+    hang_h = Z_CEIL - z_rail + 10.0
+    rail_segs = [(300.0, 2600.0), (4265.0, 8775.0), (10440.0, L - 300.0)]
     for sgn, sn in [(1, "R"), (-1, "L")]:
-        # 縱向水平扶手桿（貫穿車廂）
-        out.append(
-            f"interior_rail_long_{sn} = cyl(16, {rail_x1 - rail_x0:.1f}, axis=x, segs=18, "
-            f"at=({(rail_x0 + rail_x1) / 2.0:.1f}, {sgn * y_rail:.1f}, {z_rail:.1f})) | {MAT_POLE}"
-        )
-        # 縱向扶手桿頂部垂直吊掛支撐柱（沿車長分佈）
-        for hi, hx in enumerate([520.0, 1750.0, 2600.0, 4260.0, 6520.0, 8780.0, 10440.0, 11290.0, 12520.0]):
+        for ri, (rx0, rx1) in enumerate(rail_segs):
             out.append(
-                f"interior_rail_hang_{sn}{hi} = cyl(13, {hang_h:.1f}, axis=z, segs=12, "
-                f"at=({hx:.1f}, {sgn * y_rail:.1f}, {z_rail + hang_h / 2.0 - 5.0:.1f})) | {MAT_POLE}"
+                f"interior_rail_long_{sn}{ri} = cyl(16, {rx1 - rx0:.1f}, axis=x, segs=18, "
+                f"at=({(rx0 + rx1) / 2.0:.1f}, {sgn * y_rail:.1f}, {z_rail:.1f})) | {MAT_POLE}"
             )
+            for hi, hx in enumerate([rx0 + 60.0, (rx0 + rx1) / 2.0, rx1 - 60.0]):
+                out.append(
+                    f"interior_rail_hang_{sn}{ri}{hi} = cyl(13, {hang_h:.1f}, axis=z, segs=12, "
+                    f"at=({hx:.1f}, {sgn * y_rail:.1f}, {z_rail + hang_h / 2.0 - 5.0:.1f})) | {MAT_POLE}"
+                )
 
-    # 門區橫向扶手桿（每門 2 根，連結左右縱向扶手桿）
+    # 門區橫向扶手桿（每門 2 根，各以 2 支吊柱固定於天花板）
     door_cross_xs = []
     for di, (dx0, dx1) in enumerate(DOORS):
         dm = (dx0 + dx1) / 2.0
-        for ci, cx in enumerate([dm - 420.0, dm + 420.0]):
+        for ci, cx in enumerate([dm - 380.0, dm + 380.0]):
             door_cross_xs.append(cx)
             out.append(
-                f"interior_rail_door_{di}{ci} = cyl(15, {y_rail * 2.0:.1f}, axis=y, segs=16, "
+                f"interior_rail_door_{di}{ci} = cyl(15, {y_rail * 2.0 + 32.0:.1f}, axis=y, segs=16, "
                 f"at=({cx:.1f}, 0, {z_rail:.1f})) | {MAT_POLE}"
             )
+            for hi, hy in enumerate([-500.0, 500.0]):
+                out.append(
+                    f"interior_rail_door_hang_{di}{ci}{hi} = cyl(12, {hang_h:.1f}, axis=z, segs=12, "
+                    f"at=({cx:.1f}, {hy:.1f}, {z_rail + hang_h / 2.0 - 5.0:.1f})) | {MAT_POLE}"
+                )
 
-    # 垂直立桿（中央長椅 4 根/側 + 短椅 2 根/側，位於座椅前緣 |y|=740）
-    y_pole = 740.0
-    pole_h = H_INT + 6.0  # 從地板面貫穿至平頂
-    pole_z_mid = Z_FLOOR + pole_h / 2.0
+    # 拉環：縱向扶手上的握把與扶手垂直（側視呈細長狀），門區握把面向車側（側視呈三角形）
+    long_strap_xs = (
+        [400.0 + 262.0 * i for i in range(9)]
+        + [4400.0 + 250.0 * i for i in range(18)]
+        + [L - 400.0 - 262.0 * i for i in range(9)]
+    )
     for sgn, sn in [(1, "R"), (-1, "L")]:
-        pole_xs = [4960.0, 5880.0, 7160.0, 8080.0]
-        if sgn > 0:
-            pole_xs += [11375.0, 12465.0]
-        else:
-            pole_xs += [575.0, 1665.0]
+        for si, x in enumerate(long_strap_xs):
+            _add_strap(out, f"interior_strap_{sn}{si}", x, sgn * y_rail, z_rail, face_x=False)
+    si = 0
+    for cx in door_cross_xs:
+        for yy in (-320.0, 0.0, 320.0):
+            _add_strap(out, f"interior_strap_D{si}", cx, yy, z_rail, face_x=True)
+            si += 1
+
+    # 中央長椅立桿：兩端立桿（上方彎向牆面）＋長椅三等分處 2 支落地立桿
+    y_pole = 740.0
+    pole_h = H_INT + 6.0
+    pole_z_mid = Z_FLOOR + pole_h / 2.0
+    bx0, bx1 = 4945.0, 8095.0
+    for sgn, sn in [(1, "R"), (-1, "L")]:
+        pole_xs = [bx0 + 15.0, bx0 + (bx1 - bx0) / 3.0, bx0 + 2.0 * (bx1 - bx0) / 3.0, bx1 - 15.0]
         for pi, px in enumerate(pole_xs):
             out.append(
                 f"interior_pole_v_{sn}{pi} = cyl(17, {pole_h:.1f}, axis=z, segs=16, "
                 f"at=({px:.1f}, {sgn * y_pole:.1f}, {pole_z_mid:.1f})) | {MAT_POLE}"
             )
-            # 上段短橫桿連結至縱向扶手桿（|y| = 620..740）
             out.append(
                 f"interior_pole_top_{sn}{pi} = cyl(14, {y_pole - y_rail + 16.0:.1f}, axis=y, segs=12, "
                 f"at=({px:.1f}, {sgn * (y_pole + y_rail) / 2.0:.1f}, {z_rail:.1f})) | {MAT_POLE}"
             )
-        # 座椅兩端側板上緣加設連接至牆壁之斜/橫護桿（dz = 835）
-        end_pole_xs = [4960.0, 8080.0] + ([11375.0, 12465.0] if sgn > 0 else [575.0, 1665.0])
-        for ei, px in enumerate(end_pole_xs):
+        for ei, px in enumerate([pole_xs[0], pole_xs[-1]]):
             out.append(
                 f"interior_pole_arm_{sn}{ei} = cyl(15, {Y_WALL - y_pole:.1f}, axis=y, segs=12, "
-                f"at=({px:.1f}, {sgn * (Y_WALL + y_pole) / 2.0:.1f}, {Z_FLOOR + 835.0:.1f})) | {MAT_POLE}"
+                f"at=({px:.1f}, {sgn * (Y_WALL + y_pole) / 2.0:.1f}, {Z_FLOOR + 1000.0:.1f})) | {MAT_POLE}"
             )
 
-    # 拉環（沿兩側縱向扶手桿 + 門區橫桿排列）
-    long_strap_xs = (
-        [680.0, 1030.0, 1380.0, 1730.0, 2080.0, 2430.0]
-        + [4620.0, 4970.0, 5320.0, 5670.0, 6020.0, 6370.0, 6720.0, 7070.0, 7420.0, 7770.0, 8120.0, 8470.0]
-        + [10610.0, 10960.0, 11310.0, 11660.0, 12010.0, 12360.0]
-    )
+    # 車門兩側靠牆直立扶手（距門緣 120 mm）
     for sgn, sn in [(1, "R"), (-1, "L")]:
-        pts = [(x, sgn * y_rail) for x in long_strap_xs]
-        _add_handstrap_group(out, f"interior_strap_{sn}", pts, z_rail, axis_along_x=True)
-
-    door_strap_pts = [(cx, yy) for cx in door_cross_xs for yy in (-320.0, 0.0, 320.0)]
-    _add_handstrap_group(out, "interior_strap_D", door_strap_pts, z_rail, axis_along_x=False)
+        k = 0
+        for dx0, dx1 in DOORS:
+            for gx in (dx0 - 120.0, dx1 + 120.0):
+                gy = sgn * (Y_WALL - 48.0)
+                out.append(f"interior_grab_{sn}{k} = cyl(14, 1100.0, axis=z, segs=14, at=({gx:.1f}, {gy:.1f}, {Z_FLOOR + 1005.0:.1f})) | {MAT_POLE}")
+                for bi, bz in enumerate((Z_FLOOR + 500.0, Z_FLOOR + 1510.0)):
+                    out.append(f"interior_grab_brk_{sn}{k}{bi} = cyl(10, 50.0, axis=y, segs=10, at=({gx:.1f}, {sgn * (Y_WALL - 24.0):.1f}, {bz:.1f})) | {MAT_POLE}")
+                k += 1
 
     # =========================================================================
     # 5. 燈具（P4：車廂燈組、門側邊照明、間接照明）
@@ -341,14 +353,12 @@ def build():
             f"at=({L / 2.0:.1f}, {sgn * 763.5:.1f}, {Z_CEIL + 20.0:.1f})) | {MAT_LIGHT}"
         )
 
-    # 5b. 門側邊照明：50 × 50 × H1000，底距地板 650 mm（z = Z_FLOOR+650 .. +1650）
-    # 位於兩車門開口左右兩側門柱（距開口緣 30 mm，貼合內壁 |y|=1208..1258 < 1260.9，完全在內腔內）
-    door_light_xs = [2627.0, 4237.0, 8803.0, 10413.0]
+    # 5b. 車門側綠色指示燈條（僅前門前緣、後門後緣；底距地板 650、高 1000）
     for sgn, sn in [(1, "R"), (-1, "L")]:
-        for li, lx in enumerate(door_light_xs):
+        for li, lx in enumerate([DOORS[0][0] - 14.0, DOORS[1][1] + 14.0]):
             out.append(
-                f"interior_light_door_{sn}{li} = box(50.0, 50.0, 1000.0, "
-                f"at=({lx:.1f}, {sgn * (Y_WALL - 29.0):.1f}, {Z_FLOOR + 650.0 + 500.0:.1f})) | {MAT_LIGHT}"
+                f"interior_light_door_{sn}{li} = box(22.0, 30.0, 1000.0, "
+                f"at=({lx:.1f}, {sgn * (Y_WALL - 18.0):.1f}, {Z_FLOOR + 650.0 + 500.0:.1f})) | {MAT_DOOR_LED}"
             )
 
     # 5c. 車廂間接照明：寬 36 × H18，位於 |y| = 1136.5 .. 1172.5，沿非車門段配置
@@ -393,7 +403,7 @@ def build():
             (sgn * (cy_pis - sh_h * ty + sd1 * ny), cz_pis - sh_h * tz + sd1 * nz),
         ]
         for pi, (px0, px1) in enumerate(pis_xs):
-            out.append(f"interior_pis_{sn}{pi} = {_extrude_x(frame_yz, px0, px1)} | {MAT_DISP_FRAME}")
+            out.append(f"interior_pis_{sn}{pi} = {_extrude_x(frame_yz, px0, px1)} | {MAT_PIS_FRAME}")
             out.append(f"interior_pis_scr_{sn}{pi} = {_extrude_x(scr_yz, px0 + 20.0, px1 - 20.0)} | {MAT_PIS_SCR}")
 
     # =========================================================================
@@ -454,24 +464,83 @@ def build():
         )
 
     # =========================================================================
-    # 9. 緊急通話器（P5：68 × 70 × 213；P3 底距地板 1100，180° 對稱）
+    # 9. 緊急通話器＋火警按鈕（效果圖：紅色底板 110×400、上方紅色小盒；P5 通話器 68×70×213）
+    #    -Y 前門前側、+Y 前門前側、+Y 後門後側
     # =========================================================================
-    ic_specs = [
-        (1, "R", 10613.0),          # P3 A-1：10579..10647
-        (-1, "L", L - 10613.0),     # P3 A-3（180° 對稱）：2393..2461
-    ]
-    ic_zc = Z_FLOOR + 1100.0 + 213.0 / 2.0  # 1606.5 (1500..1713)
-    for sgn, sn, icx in ic_specs:
-        # 機體 68 × 70 × 213（|y| = 1192..1262，貼齊內壁 1265 零穿透）
-        icy = sgn * (Y_WALL - 70.0 / 2.0)
+    for k, (sgn, icx) in enumerate([(-1, 2427.0), (1, 2427.0), (1, 10613.0)]):
+        sn = f"{'R' if sgn > 0 else 'L'}{k}"
         out.append(
-            f"interior_intercom_{sn} = box(68.0, 70.0, 213.0, "
-            f"at=({icx:.1f}, {icy:.1f}, {ic_zc:.1f})) | {MAT_INTERCOM}"
+            f"interior_alarm_plate_{sn} = box(110.0, 14.0, 400.0, "
+            f"at=({icx:.1f}, {sgn * (Y_WALL - 7.0):.1f}, {Z_FLOOR + 1300.0:.1f})) | {MAT_ALARM}"
         )
-        # 紅色通話按鈕
+        out.append(
+            f"interior_intercom_{sn} = box(68.0, 30.0, 213.0, "
+            f"at=({icx:.1f}, {sgn * (Y_WALL - 28.0):.1f}, {Z_FLOOR + 1250.0:.1f})) | {MAT_INTERCOM}"
+        )
         out.append(
             f"interior_intercom_btn_{sn} = cyl(14.0, 10.0, axis=y, segs=16, "
-            f"at=({icx:.1f}, {sgn * (Y_WALL - 70.0 - 4.0):.1f}, {ic_zc - 38.0:.1f})) | {MAT_RED_BTN}"
+            f"at=({icx:.1f}, {sgn * (Y_WALL - 47.0):.1f}, {Z_FLOOR + 1420.0:.1f})) | {MAT_RED_BTN}"
+        )
+        out.append(
+            f"interior_alarm_box_{sn} = box(100.0, 60.0, 100.0, "
+            f"at=({icx:.1f}, {sgn * (Y_WALL - 30.0):.1f}, {Z_FLOOR + 1620.0:.1f})) | {MAT_ALARM}"
+        )
+
+    # =========================================================================
+    # 10. 車門內側：司機左手側（-Y）為不鏽鋼門扇＋大窗；司機右手側（+Y）為黑色封板
+    # =========================================================================
+    dz0, dz1 = Z_FLOOR + 1.0, 2205.0
+    for di, (dx0, dx1) in enumerate(DOORS):
+        mid = (dx0 + dx1) / 2.0
+        rect = [(dx0, dz0), (dx1, dz0), (dx1, dz1), (dx0, dz1)]
+        # +Y 黑色封板
+        out.append(f"_r = {_side(rect, 1)}")
+        out.append(f"interior_door_board_{di} = {_shell(-78, -96, dx0, dx1)} | intersect(_r) | {MAT_DOOR_BOARD}")
+        # -Y 門扇內板（挖出門窗）
+        out.append(f"_r = {_side(rect, -1)}")
+        ops = f"{_shell(-78, -94, dx0, dx1)} | intersect(_r)"
+        for j, (wx0, wx1) in enumerate(door_windows(dx0, dx1)):
+            out.append(f"_dw{j} = {side_region(rrect(wx0, wx1, DWIN_Z0, DWIN_Z1, 90), -1800, 0)}")
+            ops += f" | cut(_dw{j})"
+        out.append(f"interior_door_panel_{di} = {ops} | {MAT_DOOR_PANEL}")
+        # 門窗黑色膠條、門縫、把手
+        for j, (wx0, wx1) in enumerate(door_windows(dx0, dx1)):
+            out.append(f"_ro = {side_region(rrect(wx0 - 30, wx1 + 30, DWIN_Z0 - 30, DWIN_Z1 + 30, 120), -1800, 0)}")
+            out.append(f"_ri = {side_region(rrect(wx0, wx1, DWIN_Z0, DWIN_Z1, 90), -1800, 0)}")
+            out.append(f"interior_door_rubber_{di}{j} = {_shell(-76, -104, dx0, dx1)} | intersect(_ro) | cut(_ri) | {MAT_WIN_RUBBER}")
+        out.append(f"_r = {side_region([(mid - 9, dz0), (mid + 9, dz0), (mid + 9, dz1), (mid - 9, dz1)], -1800, 0)}")
+        out.append(f"interior_door_seam_{di} = {_shell(-76, -100, dx0, dx1)} | intersect(_r) | {MAT_WIN_RUBBER}")
+        for j, hx in enumerate((mid - 75.0, mid + 75.0)):
+            out.append(f"interior_door_handle_{di}{j} = box(22.0, 18.0, 130.0, at=({hx:.1f}, {-(Y_WALL - 40.0):.1f}, {Z_FLOOR + 910.0:.1f})) | {MAT_POLE}")
+
+    # =========================================================================
+    # 11. 側窗內側黑色膠條窗框（寬 45 mm，兩側）
+    # =========================================================================
+    for wi, (wx0, wx1) in enumerate(WINDOWS):
+        for sgn, sn in [(1, "R"), (-1, "L")]:
+            ys = (0, 1800) if sgn > 0 else (-1800, 0)
+            out.append(f"_ro = {side_region(rrect(wx0 - 45, wx1 + 45, WIN_Z0 - 45, WIN_Z1 + 45, 137), *ys)}")
+            out.append(f"_ri = {side_region(rrect(wx0, wx1, WIN_Z0, WIN_Z1, 92), *ys)}")
+            out.append(f"interior_win_rubber_{sn}{wi} = {_shell(-76, -106, wx0 - 60, wx1 + 60)} | intersect(_ro) | cut(_ri) | {MAT_WIN_RUBBER}")
+
+    # =========================================================================
+    # 12. 車頭端側牆壁掛式空調室內機（兩側各一，白色機身＋藍色指示燈）
+    # =========================================================================
+    for sgn, sn in [(1, "R"), (-1, "L")]:
+        ax0, ax1 = 230.0, 900.0           # 沿車長 670 mm
+        aw0, aw1 = 1030.0, 1258.0         # 由內壁往走道突出 228 mm
+        az0, az1 = 1990.0, 2262.0         # 高 272 mm，頂緣低於檐板 2275
+        out.append(
+            f"interior_ac_{sn} = box({ax1 - ax0:.1f}, {aw1 - aw0:.1f}, {az1 - az0:.1f}, "
+            f"at=({(ax0 + ax1) / 2.0:.1f}, {sgn * (aw0 + aw1) / 2.0:.1f}, {(az0 + az1) / 2.0:.1f})) | {MAT_AC}"
+        )
+        out.append(
+            f"interior_ac_vent_{sn} = box({ax1 - ax0 - 60.0:.1f}, 8.0, 24.0, "
+            f"at=({(ax0 + ax1) / 2.0:.1f}, {sgn * (aw0 - 2.0):.1f}, {az0 + 28.0:.1f})) | {MAT_EXT_DARK}"
+        )
+        out.append(
+            f"interior_ac_led_{sn} = box(110.0, 6.0, 12.0, "
+            f"at=({(ax0 + ax1) / 2.0 + 120.0:.1f}, {sgn * (aw0 - 2.0):.1f}, {az0 + 85.0:.1f})) | {MAT_AC_LED}"
         )
 
     return out

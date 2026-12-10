@@ -28,7 +28,7 @@ h1{font-size:clamp(28px,4vw,44px);line-height:1.05;margin:0;font-weight:700;text
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 #load{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:15px;pointer-events:none}
 .viewer{position:relative}
-.bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);max-width:calc(100% - 24px)}
+.bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:6px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);width:max-content;max-width:calc(100% - 24px)}
 .bar button{font:inherit;font-size:15px;min-height:44px;padding:0 15px;border-radius:10px;border:0;background:transparent;color:var(--ink);cursor:pointer;white-space:nowrap}
 .bar button:hover{background:var(--panel)}
 .bar button[aria-pressed=true]{background:var(--blue);color:#fff}
